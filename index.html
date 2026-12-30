@@ -47,6 +47,10 @@
     .profit-neg { color: #b91c1c; font-weight: 700; }
     .credit-card { border-radius: 16px; padding: 14px; color: #fff; margin-bottom: 12px; cursor: pointer; }
     .card-toggle-hint { font-size: 11px; opacity: 0.85; margin-top: 8px; font-weight: 600; }
+    .card-range-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: end; margin: 8px 0 10px; padding: 8px; border-radius: 12px; background: rgba(0,0,0,0.16); }
+    .card-range-bar label { color: rgba(255,255,255,0.92); font-size: 10px; margin-bottom: 2px; }
+    .card-range-bar input[type="date"] { padding: 6px 8px; font-size: 11px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.94); color: #111827; min-width: 0; }
+    .card-range-clear { padding: 6px 8px; font-size: 11px; border-radius: 8px; }
     .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
     .card-name { font-size: 18px; font-weight: 800; }
     .card-line { font-size: 13px; margin: 3px 0; }
@@ -236,6 +240,7 @@
       var MAX_SUBS_PER_BILL = 50;
       var STORAGE_KEY = 'viTheTinDung_v2_data';
       var CUSTOM_CARDS_KEY = 'viTheTinDung_v2_custom_cards';
+      var CARD_RANGES_KEY = 'viTheTinDung_v2_card_ranges';
       var MCC_MAP = { Shopee: '5262', Lazada: '5411', Tiktok: '5611', Momo: '8999', Vexere: '4722' };
       var BASE_CARDS = [
         { id: 'cake', name: 'Cake', color: '#be185d', rateLabel: 'Cashback 20% (<200k max 10.000đ; ≥200k max 50.000đ)', builtin: true },
@@ -253,6 +258,7 @@
       var editingId = null;
       var manualCashback = false;
       var expandedCards = {};
+      var cardRanges = {};
       var memoryStore = {};
       var storageMode = 'memory';
 
@@ -296,9 +302,11 @@
       function loadState() {
         try { var raw = safeGet(STORAGE_KEY); if (raw) { var p = JSON.parse(raw); if (p && Array.isArray(p.bills)) state.bills = p.bills; } } catch (e) {}
         try { var rc = safeGet(CUSTOM_CARDS_KEY); if (rc) { var pc = JSON.parse(rc); if (Array.isArray(pc)) customCards = pc; } } catch (e) {}
+        try { var rr = safeGet(CARD_RANGES_KEY); if (rr) { var pr = JSON.parse(rr); if (pr && typeof pr === 'object') cardRanges = pr; } } catch (e) {}
       }
       function saveState() { safeSet(STORAGE_KEY, JSON.stringify(state)); }
       function saveCustomCards() { safeSet(CUSTOM_CARDS_KEY, JSON.stringify(customCards)); }
+      function saveCardRanges() { safeSet(CARD_RANGES_KEY, JSON.stringify(cardRanges)); }
 
       function renderCardSelect(keepValue) {
         var sel = $('billCard');
@@ -415,9 +423,15 @@
       function getMissing(bill) {
         var miss = [];
         if (!bill.txDate) miss.push('Ngày giao dịch');
+        if (!bill.postDate) miss.push('Ngày bút toán');
+        if (!bill.title || !String(bill.title).trim()) miss.push('Nội dung bill');
         if (!bill.cardId) miss.push('Thẻ tín dụng');
         if (!bill.channel) miss.push('Kênh');
-        if (sumSubs(bill.subs).amount <= 0) miss.push('Số tiền đơn con');
+        var subs = Array.isArray(bill.subs) ? bill.subs : [];
+        var t = sumSubs(subs);
+        if (t.amount <= 0 && t.returnedAmount <= 0) miss.push('Số tiền đơn con');
+        var hasEmptySubTitle = subs.some(function (s) { return !s.title || !String(s.title).trim(); });
+        if (hasEmptySubTitle) miss.push('Nội dung đơn con');
         return miss;
       }
 
@@ -441,7 +455,7 @@
             '<button type="button" class="btn btn-danger" data-rm="' + esc(bill.id) + '">Xóa</button></div></div>';
           pending.innerHTML += html;
         });
-        if (!pending.innerHTML) pending.innerHTML = '<div class="muted-small">Không có giao dịch chờ bổ sung.</div>';
+        if (!pending.innerHTML) pending.innerHTML = '<div class="muted-small">Không có giao dịch chờ bổ sung. Khi lưu bill thiếu thông tin, bill sẽ tự nằm ở đây cho đến khi bổ sung đủ.</div>';
       }
 
       function getBillMonth(b) {
@@ -499,7 +513,19 @@
 
         var stack = $('cardsStack'); stack.innerHTML = '';
         getAllCards().forEach(function (card) {
-          var bills = filteredBills.filter(function (b) { return b.cardId === card.id; });
+          var range = cardRanges[card.id] || { from: '', to: '' };
+          var cardAllBills = state.bills.filter(function (b) { return b.cardId === card.id; });
+          var bills = cardAllBills.filter(function (b) {
+            var pd = (b && b.postDate) ? String(b.postDate).trim() : '';
+            if (range.from || range.to) {
+              if (!pd) return false;
+              if (range.from && pd < range.from) return false;
+              if (range.to && pd > range.to) return false;
+              return true;
+            }
+            if (selectedMonth === 'all') return true;
+            return getBillMonth(b) === selectedMonth;
+          });
           var spent = 0, cb = 0, aff = 0, online = 0, other = 0, profit = 0;
           bills.forEach(function (b) {
             var t = getBillTotals(b); spent += t.amount; aff += t.affiliate; cb += t.cashback; profit += t.profit;
@@ -534,9 +560,20 @@
                 }).join('') + '</div>';
             }
           }
-          var toggleHint = isExpanded ? 'Ẩn giao dịch ▲' : ('Xem giao dịch (' + bills.length + ') ▼');
+          var rangeHtml = '<div class="card-range-bar" data-stopcard="1">' +
+            '<div style="min-width:0;"><label>Từ ngày (BT)</label><input type="date" data-rangefrom="' + esc(card.id) + '" value="' + esc(range.from || '') + '" /></div>' +
+            '<div style="min-width:0;"><label>Đến ngày (BT)</label><input type="date" data-rangeto="' + esc(card.id) + '" value="' + esc(range.to || '') + '" /></div>' +
+            '<button type="button" class="btn btn-light card-range-clear" data-clearrange="' + esc(card.id) + '"' + ((range.from || range.to) ? '' : ' style="opacity:0.55;"') + '>Reset</button>' +
+            '</div>';
+          var rangeNote = (range.from || range.to)
+            ? ('<div class="card-tx-meta" style="margin-bottom:4px;">Kỳ bút toán: ' + esc(range.from || 'đầu') + ' → ' + esc(range.to || 'nay') + '</div>')
+            : '';
+          var toggleHint = isExpanded
+            ? 'Ẩn giao dịch ▲'
+            : ('Xem giao dịch (' + bills.length + ') ▼');
           div.innerHTML = '<div class="card-top"><div class="card-name">' + esc(card.name) + '</div>' +
             (!card.builtin ? '<button type="button" class="btn btn-light" data-delcard="' + esc(card.id) + '">Xóa thẻ</button>' : '') + '</div>' +
+            rangeHtml + rangeNote +
             '<div class="card-line">Đã giao dịch: <strong>' + fmtVND(spent) + '</strong></div>' +
             '<div class="card-line">' + esc(card.rateLabel) + ': <strong>' + fmtVND(cb) + '</strong></div>' +
             (card.id === 'bidv' ? '<ul class="card-sublist"><li>Shopee, Lazada, Tiktok: ' + fmtVND(online) + '</li><li>Kênh khác: ' + fmtVND(other) + '</li></ul>' : '') +
@@ -698,14 +735,49 @@
       }
       bindListActions('pendingList');
 
+      $('cardsStack').addEventListener('change', function (e) {
+        var fromInp = e.target.closest('[data-rangefrom]');
+        if (fromInp) {
+          var cid = fromInp.getAttribute('data-rangefrom');
+          cardRanges[cid] = cardRanges[cid] || { from: '', to: '' };
+          cardRanges[cid].from = fromInp.value || '';
+          saveCardRanges();
+          renderCards();
+          return;
+        }
+        var toInp = e.target.closest('[data-rangeto]');
+        if (toInp) {
+          var cid2 = toInp.getAttribute('data-rangeto');
+          cardRanges[cid2] = cardRanges[cid2] || { from: '', to: '' };
+          cardRanges[cid2].to = toInp.value || '';
+          saveCardRanges();
+          renderCards();
+          return;
+        }
+      });
+
       $('cardsStack').addEventListener('click', function (e) {
+        var clearBtn = e.target.closest('[data-clearrange]');
+        if (clearBtn) {
+          e.stopPropagation();
+          var cid = clearBtn.getAttribute('data-clearrange');
+          delete cardRanges[cid];
+          saveCardRanges();
+          renderCards();
+          return;
+        }
+        if (e.target.closest('[data-stopcard]')) {
+          e.stopPropagation();
+          return;
+        }
         var delBtn = e.target.closest('[data-delcard]');
         if (delBtn) {
           e.stopPropagation();
           var delId = delBtn.getAttribute('data-delcard');
           customCards = customCards.filter(function (c) { return c.id !== delId; });
           delete expandedCards[delId];
-          saveCustomCards(); renderCardSelect(); renderCards(); syncCashback();
+          delete cardRanges[delId];
+          saveCustomCards(); saveCardRanges(); renderCardSelect(); renderCards(); syncCashback();
           return;
         }
         var jumpBtn = e.target.closest('[data-jumpbill]');
@@ -765,7 +837,7 @@
         saveState(); resetForm(); renderLists(); renderCards();
       });
       $('exportJsonBtn').addEventListener('click', function () {
-        $('jsonBox').value = JSON.stringify({ version: 2, bills: state.bills, customCards: customCards, exportedAt: new Date().toISOString() }, null, 2);
+        $('jsonBox').value = JSON.stringify({ version: 2, bills: state.bills, customCards: customCards, cardRanges: cardRanges, exportedAt: new Date().toISOString() }, null, 2);
         $('jsonStatus').textContent = 'Đã xuất ' + state.bills.length + ' bill và ' + customCards.length + ' thẻ tùy chỉnh.';
       });
       $('copyJsonBtn').addEventListener('click', function () {
@@ -779,7 +851,8 @@
           var parsed = JSON.parse($('jsonBox').value);
           if (!parsed || !Array.isArray(parsed.bills)) throw new Error('Thiếu mảng bills');
           state.bills = parsed.bills; customCards = Array.isArray(parsed.customCards) ? parsed.customCards : [];
-          saveState(); saveCustomCards(); renderCardSelect(); renderLists(); renderCards(); syncCashback();
+          if (parsed.cardRanges && typeof parsed.cardRanges === 'object') cardRanges = parsed.cardRanges;
+          saveState(); saveCustomCards(); saveCardRanges(); renderCardSelect(); renderLists(); renderCards(); syncCashback();
           $('jsonStatus').textContent = 'Đã nhập ' + state.bills.length + ' bill và ' + customCards.length + ' thẻ tùy chỉnh.';
         } catch (e) { $('jsonStatus').textContent = 'JSON không hợp lệ: ' + e.message; }
       });
@@ -815,4 +888,3 @@
   </script>
 </body>
 </html>
-
