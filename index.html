@@ -52,6 +52,10 @@
     .card-sublist { margin: 6px 0 6px 18px; padding: 0; font-size: 12px; }
     .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #eef2ff; color: #3730a3; margin-left: 6px; }
     .muted-small { color: var(--muted); font-size: 12px; }
+    .summary-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 12px; }
+    .stat-card { background: var(--surface); border: 1px solid #e5e7eb; border-radius: 14px; padding: 12px; }
+    .stat-label { font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
+    .stat-val { font-size: 18px; font-weight: 800; color: var(--text); }
   </style>
 </head>
 <body>
@@ -187,6 +191,26 @@
           <label><input id="newCardOnlineOnly" type="checkbox" style="width:auto;margin-right:6px;" />Chỉ áp dụng % cho Shopee, Lazada, Tiktok (kênh khác 0%)</label>
         </div>
         <button id="addCardBtn" class="btn btn-primary" type="button">Thêm thẻ</button>
+      </div>
+
+      <div class="panel" style="margin-bottom: 12px;">
+        <div class="field" style="margin-bottom: 0;">
+          <label for="cardMonthFilter">Tháng dương (theo ngày bút toán)</label>
+          <select id="cardMonthFilter">
+            <option value="all">Tất cả các tháng</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="summary-grid">
+        <div class="stat-card">
+          <div class="stat-label">Tổng lãi</div>
+          <div id="totalProfitVal" class="stat-val profit-pos">+0 đ</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Tổng affiliate</div>
+          <div id="totalAffiliateVal" class="stat-val">0 đ</div>
+        </div>
       </div>
 
       <div id="cardsStack"></div>
@@ -377,10 +401,59 @@
         if (!saved.innerHTML) saved.innerHTML = '<div class="muted-small">Chưa có bill nào.</div>';
       }
 
+      function getBillMonth(b) {
+        var d = (b && b.postDate) ? String(b.postDate).trim() : '';
+        return /^\d{4}-\d{2}/.test(d) ? d.slice(0, 7) : '';
+      }
+
+      function renderMonthFilter() {
+        var sel = $('cardMonthFilter');
+        if (!sel) return;
+        var prev = sel.value || 'all';
+        var monthsMap = {};
+        state.bills.forEach(function (b) {
+          var m = getBillMonth(b);
+          if (m) monthsMap[m] = true;
+        });
+        var months = Object.keys(monthsMap).sort().reverse();
+        sel.innerHTML = '<option value="all">Tất cả các tháng</option>';
+        months.forEach(function (m) {
+          var parts = m.split('-');
+          var opt = document.createElement('option');
+          opt.value = m;
+          opt.textContent = 'Tháng ' + parts[1] + '/' + parts[0];
+          sel.appendChild(opt);
+        });
+        if (prev === 'all' || months.indexOf(prev) !== -1) sel.value = prev;
+        else sel.value = 'all';
+      }
+
       function renderCards() {
+        renderMonthFilter();
+        var selectedMonth = $('cardMonthFilter') ? $('cardMonthFilter').value : 'all';
+        var filteredBills = state.bills.filter(function (b) {
+          if (selectedMonth === 'all') return true;
+          return getBillMonth(b) === selectedMonth;
+        });
+
+        var totalProfit = 0, totalAff = 0;
+        filteredBills.forEach(function (b) {
+          var t = sumSubs(b.subs);
+          totalProfit += t.profit + parseNum(b.cashback) + t.affiliate;
+          totalAff += t.affiliate;
+        });
+
+        var profitEl = $('totalProfitVal');
+        if (profitEl) {
+          profitEl.className = 'stat-val ' + (totalProfit >= 0 ? 'profit-pos' : 'profit-neg');
+          profitEl.textContent = (totalProfit >= 0 ? '+' : '') + fmtVND(totalProfit);
+        }
+        var affEl = $('totalAffiliateVal');
+        if (affEl) affEl.textContent = fmtVND(totalAff);
+
         var stack = $('cardsStack'); stack.innerHTML = '';
         getAllCards().forEach(function (card) {
-          var bills = state.bills.filter(function (b) { return b.cardId === card.id; });
+          var bills = filteredBills.filter(function (b) { return b.cardId === card.id; });
           var spent = 0, cb = 0, aff = 0, online = 0, other = 0, profit = 0;
           bills.forEach(function (b) {
             var t = sumSubs(b.subs); spent += t.amount; aff += t.affiliate; cb += parseNum(b.cashback); profit += t.profit;
@@ -549,6 +622,7 @@
         } catch (e) { $('jsonStatus').textContent = 'JSON không hợp lệ: ' + e.message; }
       });
 
+      $('cardMonthFilter').addEventListener('change', renderCards);
       loadState(); renderCardSelect(); renderSubs(); syncCashback(); renderLists(); renderCards();
     })();
   </script>
