@@ -27,10 +27,14 @@
     .tab-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 10px 18px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
     .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .panel { background: var(--surface); border: 1px solid #e5e7eb; border-radius: 16px; padding: 14px; margin-bottom: 14px; }
-    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
-    .field { margin-bottom: 11px; }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+    @media (max-width: 480px) {
+      .grid-2.date-grid { grid-template-columns: minmax(0, 1fr); }
+    }
     label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 4px; }
-    input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #f9fafb; color: var(--text); font-size: 14px; font-family: inherit; }
+    input, select, textarea { width: 100%; max-width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #f9fafb; color: var(--text); font-size: 14px; font-family: inherit; }
+    input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 42px; line-height: 1.2; position: relative; z-index: 1; }
+    .field { margin-bottom: 11px; min-width: 0; }
     textarea { min-height: 110px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
     .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
     .sub-box { border: 1px dashed var(--border); border-radius: 12px; padding: 12px; margin-top: 10px; background: #fafafa; }
@@ -45,12 +49,13 @@
     .warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); border-radius: 10px; padding: 8px 10px; font-size: 12px; margin-top: 8px; }
     .profit-pos { color: #047857; font-weight: 700; }
     .profit-neg { color: #b91c1c; font-weight: 700; }
-    .credit-card { border-radius: 16px; padding: 14px; color: #fff; margin-bottom: 12px; cursor: pointer; }
+    .credit-card { border-radius: 16px; padding: 14px; color: #fff; margin-bottom: 12px; cursor: pointer; overflow: hidden; }
     .card-toggle-hint { font-size: 11px; opacity: 0.85; margin-top: 8px; font-weight: 600; }
-    .card-range-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: end; margin: 8px 0 10px; padding: 8px; border-radius: 12px; background: rgba(0,0,0,0.16); }
-    .card-range-bar label { color: rgba(255,255,255,0.92); font-size: 10px; margin-bottom: 2px; }
-    .card-range-bar input[type="date"] { padding: 6px 8px; font-size: 11px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.94); color: #111827; min-width: 0; }
-    .card-range-clear { padding: 6px 8px; font-size: 11px; border-radius: 8px; }
+    .card-range-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 8px 0 10px; padding: 10px; border-radius: 12px; background: rgba(0,0,0,0.18); overflow: hidden; }
+    .card-range-field { flex: 1 1 130px; min-width: 0; }
+    .card-range-bar label { color: rgba(255,255,255,0.95); font-size: 11px; margin-bottom: 3px; white-space: nowrap; }
+    .card-range-bar input[type="date"] { width: 100%; max-width: 100%; padding: 7px 8px; font-size: 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.35); background: #ffffff; color: #111827; min-width: 0; display: block; }
+    .card-range-clear { padding: 7px 12px; font-size: 12px; border-radius: 8px; flex: 0 0 auto; white-space: nowrap; }
     .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
     .card-name { font-size: 18px; font-weight: 800; }
     .card-line { font-size: 13px; margin: 3px 0; }
@@ -80,7 +85,7 @@
 
     <div id="viewTx">
       <div class="panel">
-        <div class="grid-2">
+        <div class="grid-2 date-grid">
           <div class="field">
             <label for="txDate">Ngày giao dịch</label>
             <input id="txDate" type="date" />
@@ -344,16 +349,13 @@
       function sumSubs(subs) {
         return (subs || []).reduce(function (acc, s) {
           var amt = parseNum(s.amount), cost = parseNum(s.cost), aff = parseNum(s.affiliate);
-          if (s.isReturn) {
-            acc.returnedAmount += amt;
-            acc.returnCount += 1;
-            return acc;
-          }
+          if (s.isReturn) { acc.returnedAmount += amt; acc.returnCount += 1; return acc; }
           acc.amount += amt; acc.affiliate += aff;
           if (s.isSale) { acc.cost += cost; acc.profit += cost - amt; }
           return acc;
         }, { amount: 0, affiliate: 0, cost: 0, profit: 0, returnedAmount: 0, returnCount: 0 });
       }
+
       function getBillTotals(bill) {
         var subs = (bill && Array.isArray(bill.subs)) ? bill.subs : [];
         var t = sumSubs(subs);
@@ -361,17 +363,7 @@
         var rawCb = parseNum(bill && bill.cashback);
         var activeRatio = totalSubAmt > 0 ? (t.amount / totalSubAmt) : (subs.length > 0 ? 0 : 1);
         if (subs.length > 0 && t.amount === 0 && t.returnCount > 0) activeRatio = 0;
-        var effCb = Math.round(rawCb * activeRatio);
-        return {
-          amount: t.amount,
-          affiliate: t.affiliate,
-          cost: t.cost,
-          profit: t.profit,
-          returnedAmount: t.returnedAmount,
-          returnCount: t.returnCount,
-          rawCashback: rawCb,
-          cashback: effCb
-        };
+        return { amount: t.amount, affiliate: t.affiliate, cost: t.cost, profit: t.profit, returnedAmount: t.returnedAmount, returnCount: t.returnCount, rawCashback: rawCb, cashback: Math.round(rawCb * activeRatio) };
       }
 
       function syncCashback() {
@@ -430,14 +422,12 @@
         var subs = Array.isArray(bill.subs) ? bill.subs : [];
         var t = sumSubs(subs);
         if (t.amount <= 0 && t.returnedAmount <= 0) miss.push('Số tiền đơn con');
-        var hasEmptySubTitle = subs.some(function (s) { return !s.title || !String(s.title).trim(); });
-        if (hasEmptySubTitle) miss.push('Nội dung đơn con');
+        if (subs.some(function (s) { return !s.title || !String(s.title).trim(); })) miss.push('Nội dung đơn con');
         return miss;
       }
 
       function renderLists() {
-        var pending = $('pendingList');
-        pending.innerHTML = '';
+        var pending = $('pendingList'); pending.innerHTML = '';
         var allCards = getAllCards();
         state.bills.forEach(function (bill) {
           var miss = getMissing(bill);
@@ -448,12 +438,11 @@
           var retTxt = t.returnCount > 0 ? (' · <span class="warn" style="display:inline-block;padding:2px 6px;margin:0;">Trả hàng: ' + t.returnCount + ' đơn (' + fmtVND(t.returnedAmount) + ')</span>') : '';
           var saleTxt = t.cost > 0 || (bill.subs && bill.subs.some(function (s) { return s.isSale; }))
             ? (' · Giá bán: ' + fmtVND(t.cost) + ' · <span class="' + (t.profit >= 0 ? 'profit-pos' : 'profit-neg') + '">Lãi/Lỗ: ' + (t.profit >= 0 ? '+' : '') + fmtVND(t.profit) + '</span>') : '';
-          var html = '<div class="bill-card"><strong>' + esc(bill.title || 'Bill chưa đặt tên') + '</strong> <span class="badge">' + esc(cardObj ? cardObj.name : 'Chưa chọn thẻ') + '</span>' +
+          pending.innerHTML += '<div class="bill-card"><strong>' + esc(bill.title || 'Bill chưa đặt tên') + '</strong> <span class="badge">' + esc(cardObj ? cardObj.name : 'Chưa chọn thẻ') + '</span>' +
             '<div class="muted-small">' + esc(bill.channel || '-') + ' · GD: ' + esc(bill.txDate || '-') + ' · ' + subCount + ' đơn con · Tổng: ' + fmtVND(t.amount) + ' · CB: ' + fmtVND(t.cashback) + rateTxt + ' · Aff: ' + fmtVND(t.affiliate) + saleTxt + retTxt + '</div>' +
             '<div class="warn">Thiếu: ' + miss.join(', ') + '</div>' +
             '<div class="row-btns"><button type="button" class="btn" data-edit="' + esc(bill.id) + '">Bổ sung</button>' +
             '<button type="button" class="btn btn-danger" data-rm="' + esc(bill.id) + '">Xóa</button></div></div>';
-          pending.innerHTML += html;
         });
         if (!pending.innerHTML) pending.innerHTML = '<div class="muted-small">Không có giao dịch chờ bổ sung. Khi lưu bill thiếu thông tin, bill sẽ tự nằm ở đây cho đến khi bổ sung đủ.</div>';
       }
@@ -464,58 +453,34 @@
       }
 
       function renderMonthFilter() {
-        var sel = $('cardMonthFilter');
-        if (!sel) return;
-        var prev = sel.value || 'all';
-        var monthsMap = {};
-        state.bills.forEach(function (b) {
-          var m = getBillMonth(b);
-          if (m) monthsMap[m] = true;
-        });
+        var sel = $('cardMonthFilter'); if (!sel) return;
+        var prev = sel.value || 'all', monthsMap = {};
+        state.bills.forEach(function (b) { var m = getBillMonth(b); if (m) monthsMap[m] = true; });
         var months = Object.keys(monthsMap).sort().reverse();
         sel.innerHTML = '<option value="all">Tất cả các tháng</option>';
         months.forEach(function (m) {
           var parts = m.split('-');
-          var opt = document.createElement('option');
-          opt.value = m;
-          opt.textContent = 'Tháng ' + parts[1] + '/' + parts[0];
-          sel.appendChild(opt);
+          var opt = document.createElement('option'); opt.value = m; opt.textContent = 'Tháng ' + parts[1] + '/' + parts[0]; sel.appendChild(opt);
         });
-        if (prev === 'all' || months.indexOf(prev) !== -1) sel.value = prev;
-        else sel.value = 'all';
+        sel.value = (prev === 'all' || months.indexOf(prev) !== -1) ? prev : 'all';
       }
 
       function renderCards() {
         renderMonthFilter();
         var selectedMonth = $('cardMonthFilter') ? $('cardMonthFilter').value : 'all';
-        var filteredBills = state.bills.filter(function (b) {
-          if (selectedMonth === 'all') return true;
-          return getBillMonth(b) === selectedMonth;
-        });
-
+        var filteredBills = state.bills.filter(function (b) { return selectedMonth === 'all' || getBillMonth(b) === selectedMonth; });
         var totalProfit = 0, totalAff = 0, totalCashback = 0;
-        filteredBills.forEach(function (b) {
-          var t = getBillTotals(b);
-          totalProfit += t.profit;
-          totalAff += t.affiliate;
-          totalCashback += t.cashback;
-        });
-
+        filteredBills.forEach(function (b) { var t = getBillTotals(b); totalProfit += t.profit; totalAff += t.affiliate; totalCashback += t.cashback; });
         var profitEl = $('totalProfitVal');
-        if (profitEl) {
-          profitEl.className = 'stat-val ' + (totalProfit >= 0 ? 'profit-pos' : 'profit-neg');
-          profitEl.textContent = (totalProfit >= 0 ? '+' : '') + fmtVND(totalProfit);
-        }
-        var affEl = $('totalAffiliateVal');
-        if (affEl) affEl.textContent = fmtVND(totalAff);
-        var cbEl = $('totalCashbackVal');
-        if (cbEl) cbEl.textContent = fmtVND(totalCashback);
+        if (profitEl) { profitEl.className = 'stat-val ' + (totalProfit >= 0 ? 'profit-pos' : 'profit-neg'); profitEl.textContent = (totalProfit >= 0 ? '+' : '') + fmtVND(totalProfit); }
+        if ($('totalAffiliateVal')) $('totalAffiliateVal').textContent = fmtVND(totalAff);
+        if ($('totalCashbackVal')) $('totalCashbackVal').textContent = fmtVND(totalCashback);
 
         var stack = $('cardsStack'); stack.innerHTML = '';
         getAllCards().forEach(function (card) {
           var range = cardRanges[card.id] || { from: '', to: '' };
-          var cardAllBills = state.bills.filter(function (b) { return b.cardId === card.id; });
-          var bills = cardAllBills.filter(function (b) {
+          var bills = state.bills.filter(function (b) {
+            if (b.cardId !== card.id) return false;
             var pd = (b && b.postDate) ? String(b.postDate).trim() : '';
             if (range.from || range.to) {
               if (!pd) return false;
@@ -523,8 +488,7 @@
               if (range.to && pd > range.to) return false;
               return true;
             }
-            if (selectedMonth === 'all') return true;
-            return getBillMonth(b) === selectedMonth;
+            return selectedMonth === 'all' || getBillMonth(b) === selectedMonth;
           });
           var spent = 0, cb = 0, aff = 0, online = 0, other = 0, profit = 0;
           bills.forEach(function (b) {
@@ -533,44 +497,27 @@
           });
           var isExpanded = Boolean(expandedCards[card.id]);
           var div = document.createElement('div');
-          div.className = 'credit-card';
-          div.style.background = card.color;
-          div.setAttribute('data-togglecard', card.id);
+          div.className = 'credit-card'; div.style.background = card.color; div.setAttribute('data-togglecard', card.id);
           var txHtml = '';
           if (isExpanded) {
-            if (!bills.length) {
-              txHtml = '<div class="card-tx-box"><div class="card-tx-meta">Chưa có giao dịch trong kỳ này.</div></div>';
-            } else {
-              txHtml = '<div class="card-tx-box"><div class="card-tx-title">Giao dịch (' + bills.length + ')</div>' +
-                bills.map(function (b) {
-                  var bt = getBillTotals(b);
-                  var subs = Array.isArray(b.subs) ? b.subs : [];
+            txHtml = !bills.length
+              ? '<div class="card-tx-box"><div class="card-tx-meta">Chưa có giao dịch trong kỳ này.</div></div>'
+              : '<div class="card-tx-box"><div class="card-tx-title">Giao dịch (' + bills.length + ')</div>' + bills.map(function (b) {
+                  var bt = getBillTotals(b), subs = Array.isArray(b.subs) ? b.subs : [];
                   var subsHtml = subs.length ? ('<ul class="card-tx-subs">' + subs.map(function (s) {
                     var tag = s.isReturn ? ' [Trả hàng]' : (s.isSale ? ' [Bán hàng]' : '');
-                    var codeTxt = s.code ? (esc(s.code) + ' · ') : '';
-                    var titleTxt = esc(s.title || 'Đơn con');
-                    return '<li>' + codeTxt + titleTxt + tag + ': <strong>' + fmtVND(parseNum(s.amount)) + '</strong> · Aff: ' + fmtVND(s.isReturn ? 0 : parseNum(s.affiliate)) + '</li>';
+                    return '<li>' + (s.code ? esc(s.code) + ' · ' : '') + esc(s.title || 'Đơn con') + tag + ': <strong>' + fmtVND(parseNum(s.amount)) + '</strong> · Aff: ' + fmtVND(s.isReturn ? 0 : parseNum(s.affiliate)) + '</li>';
                   }).join('') + '</ul>') : '';
-                  return '<div class="card-tx-item">' +
-                    '<div class="card-tx-top"><span>' + esc(b.title || 'Bill chưa đặt tên') + '</span><span>' + fmtVND(bt.amount) + '</span></div>' +
+                  return '<div class="card-tx-item"><div class="card-tx-top"><span>' + esc(b.title || 'Bill chưa đặt tên') + '</span><span>' + fmtVND(bt.amount) + '</span></div>' +
                     '<div class="card-tx-meta">' + esc(b.channel || '-') + ' · GD: ' + esc(b.txDate || '-') + ' · BT: ' + esc(b.postDate || '-') + ' · CB: ' + fmtVND(bt.cashback) + ' · Aff: ' + fmtVND(bt.affiliate) + (bt.returnCount ? (' · Trả: ' + bt.returnCount) : '') + '</div>' +
-                    subsHtml +
-                    '<div style="margin-top:6px;"><button type="button" class="btn btn-light" data-jumpbill="' + esc(b.id) + '">Sửa bill</button></div>' +
-                    '</div>';
+                    subsHtml + '<div style="margin-top:6px;"><button type="button" class="btn btn-light" data-jumpbill="' + esc(b.id) + '">Sửa bill</button></div></div>';
                 }).join('') + '</div>';
-            }
           }
           var rangeHtml = '<div class="card-range-bar" data-stopcard="1">' +
-            '<div style="min-width:0;"><label>Từ ngày (BT)</label><input type="date" data-rangefrom="' + esc(card.id) + '" value="' + esc(range.from || '') + '" /></div>' +
-            '<div style="min-width:0;"><label>Đến ngày (BT)</label><input type="date" data-rangeto="' + esc(card.id) + '" value="' + esc(range.to || '') + '" /></div>' +
-            '<button type="button" class="btn btn-light card-range-clear" data-clearrange="' + esc(card.id) + '"' + ((range.from || range.to) ? '' : ' style="opacity:0.55;"') + '>Reset</button>' +
-            '</div>';
-          var rangeNote = (range.from || range.to)
-            ? ('<div class="card-tx-meta" style="margin-bottom:4px;">Kỳ bút toán: ' + esc(range.from || 'đầu') + ' → ' + esc(range.to || 'nay') + '</div>')
-            : '';
-          var toggleHint = isExpanded
-            ? 'Ẩn giao dịch ▲'
-            : ('Xem giao dịch (' + bills.length + ') ▼');
+            '<div class="card-range-field"><label>Từ ngày (BT)</label><input type="date" data-rangefrom="' + esc(card.id) + '" value="' + esc(range.from || '') + '" /></div>' +
+            '<div class="card-range-field"><label>Đến ngày (BT)</label><input type="date" data-rangeto="' + esc(card.id) + '" value="' + esc(range.to || '') + '" /></div>' +
+            '<button type="button" class="btn btn-light card-range-clear" data-clearrange="' + esc(card.id) + '"' + ((range.from || range.to) ? '' : ' style="opacity:0.65;"') + '>Reset</button></div>';
+          var rangeNote = (range.from || range.to) ? ('<div class="card-tx-meta" style="margin-bottom:4px;">Kỳ bút toán: ' + esc(range.from || 'đầu') + ' → ' + esc(range.to || 'nay') + '</div>') : '';
           div.innerHTML = '<div class="card-top"><div class="card-name">' + esc(card.name) + '</div>' +
             (!card.builtin ? '<button type="button" class="btn btn-light" data-delcard="' + esc(card.id) + '">Xóa thẻ</button>' : '') + '</div>' +
             rangeHtml + rangeNote +
@@ -579,90 +526,61 @@
             (card.id === 'bidv' ? '<ul class="card-sublist"><li>Shopee, Lazada, Tiktok: ' + fmtVND(online) + '</li><li>Kênh khác: ' + fmtVND(other) + '</li></ul>' : '') +
             '<div class="card-line">Affiliate: <strong>' + fmtVND(aff) + '</strong></div>' +
             '<div class="card-line">Lãi/Lỗ bán hàng: <strong>' + (profit >= 0 ? '+' : '') + fmtVND(profit) + '</strong></div>' +
-            '<div class="card-toggle-hint">' + toggleHint + '</div>' +
-            txHtml;
+            '<div class="card-toggle-hint">' + (isExpanded ? 'Ẩn giao dịch ▲' : ('Xem giao dịch (' + bills.length + ') ▼')) + '</div>' + txHtml;
           stack.appendChild(div);
         });
         renderCardSearch(filteredBills);
       }
 
       function renderCardSearch(filteredBills) {
-        var box = $('cardSearchResults');
-        var inp = $('cardSearchInput');
+        var box = $('cardSearchResults'), inp = $('cardSearchInput');
         if (!box || !inp) return;
         var q = String(inp.value || '').trim().toLowerCase();
         if (!q) { box.innerHTML = ''; return; }
-
-        var allCards = getAllCards();
-        var matches = [];
+        var allCards = getAllCards(), matches = [];
         (filteredBills || state.bills).forEach(function (bill) {
           var cardObj = allCards.find(function (c) { return c.id === bill.cardId; });
           var cardName = cardObj ? cardObj.name : 'Chưa chọn thẻ';
-          var billTitle = String(bill.title || '');
-          var channel = String(bill.channel || '');
           var subs = Array.isArray(bill.subs) ? bill.subs : [];
           var matchedSubs = subs.filter(function (s) {
-            return String(s.code || '').toLowerCase().indexOf(q) !== -1 ||
-                   String(s.title || '').toLowerCase().indexOf(q) !== -1;
+            return String(s.code || '').toLowerCase().indexOf(q) !== -1 || String(s.title || '').toLowerCase().indexOf(q) !== -1;
           });
-          var billHit = billTitle.toLowerCase().indexOf(q) !== -1 ||
-                          channel.toLowerCase().indexOf(q) !== -1 ||
-                          String(bill.mcc || '').toLowerCase().indexOf(q) !== -1;
-
+          var billHit = String(bill.title || '').toLowerCase().indexOf(q) !== -1 || String(bill.channel || '').toLowerCase().indexOf(q) !== -1 || String(bill.mcc || '').toLowerCase().indexOf(q) !== -1;
           if (matchedSubs.length) {
             matchedSubs.forEach(function (s) {
-              matches.push({
-                billId: bill.id,
-                cardName: cardName,
-                channel: channel,
-                txDate: bill.txDate || '-',
-                postDate: bill.postDate || '-',
-                code: s.code || '-',
-                title: s.title || billTitle || 'Đơn con',
-                amount: parseNum(s.amount),
-                affiliate: s.isReturn ? 0 : parseNum(s.affiliate),
-                isReturn: Boolean(s.isReturn)
-              });
+              matches.push({ billId: bill.id, cardName: cardName, channel: bill.channel || '', txDate: bill.txDate || '-', postDate: bill.postDate || '-', code: s.code || '-', title: s.title || bill.title || 'Đơn con', amount: parseNum(s.amount), affiliate: s.isReturn ? 0 : parseNum(s.affiliate), isReturn: Boolean(s.isReturn) });
             });
           } else if (billHit) {
             var t = sumSubs(subs);
-            matches.push({
-              billId: bill.id,
-              cardName: cardName,
-              channel: channel,
-              txDate: bill.txDate || '-',
-              postDate: bill.postDate || '-',
-              code: subs[0] && subs[0].code ? subs[0].code : '-',
-              title: billTitle || 'Bill chưa đặt tên',
-              amount: t.amount,
-              affiliate: t.affiliate
-            });
+            matches.push({ billId: bill.id, cardName: cardName, channel: bill.channel || '', txDate: bill.txDate || '-', postDate: bill.postDate || '-', code: subs[0] && subs[0].code ? subs[0].code : '-', title: bill.title || 'Bill chưa đặt tên', amount: t.amount, affiliate: t.affiliate });
           }
         });
-
-        if (!matches.length) {
-          box.innerHTML = '<div class="muted-small">Không tìm thấy đơn hàng khớp "' + esc(inp.value.trim()) + '".</div>';
-          return;
-        }
-
+        if (!matches.length) { box.innerHTML = '<div class="muted-small">Không tìm thấy đơn hàng khớp "' + esc(inp.value.trim()) + '".</div>'; return; }
         box.innerHTML = matches.map(function (m) {
-          return '<div class="bill-card" style="margin-bottom:8px;">' +
-            '<strong>' + esc(m.code !== '-' ? (m.code + ' · ' + m.title) : m.title) + '</strong>' +
+          return '<div class="bill-card" style="margin-bottom:8px;"><strong>' + esc(m.code !== '-' ? (m.code + ' · ' + m.title) : m.title) + '</strong>' +
             '<span class="badge">' + esc(m.cardName) + '</span>' + (m.isReturn ? ' <span class="badge" style="background:#fef2f2;color:#b91c1c;">Trả hàng</span>' : '') +
-            '<div class="muted-small">' + esc(m.channel || '-') + ' · GD: ' + esc(m.txDate) + ' · BT: ' + esc(m.postDate) +
-            ' · Tiền: ' + fmtVND(m.amount) + ' · Aff: ' + fmtVND(m.affiliate) + '</div>' +
-            '<div class="row-btns" style="margin-top:8px;"><button type="button" class="btn" data-jumpbill="' + esc(m.billId) + '">Mở bill để sửa</button></div>' +
-            '</div>';
+            '<div class="muted-small">' + esc(m.channel || '-') + ' · GD: ' + esc(m.txDate) + ' · BT: ' + esc(m.postDate) + ' · Tiền: ' + fmtVND(m.amount) + ' · Aff: ' + fmtVND(m.affiliate) + '</div>' +
+            '<div class="row-btns" style="margin-top:8px;"><button type="button" class="btn" data-jumpbill="' + esc(m.billId) + '">Mở bill để sửa</button></div></div>';
         }).join('');
       }
 
       function resetForm() {
         editingId = null; manualCashback = false;
-        $('txDate').value = ''; $('postDate').value = ''; $('billTitle').value = '';
-        $('billChannel').value = ''; $('billMcc').value = ''; $('billCard').value = '';
-        $('billCbRate').value = ''; $('billCashback').value = ''; draftSubs = [makeSub()];
-        $('saveBillBtn').textContent = 'Lưu giao dịch'; $('cancelEditBtn').style.display = 'none';
+        $('txDate').value = ''; $('postDate').value = ''; $('billTitle').value = ''; $('billChannel').value = ''; $('billMcc').value = ''; $('billCard').value = ''; $('billCbRate').value = ''; $('billCashback').value = '';
+        draftSubs = [makeSub()]; $('saveBillBtn').textContent = 'Lưu giao dịch'; $('cancelEditBtn').style.display = 'none';
         renderSubs(); syncCashback();
+      }
+
+      function loadBillIntoForm(bill) {
+        editingId = bill.id;
+        $('txDate').value = bill.txDate || ''; $('postDate').value = bill.postDate || ''; $('billTitle').value = bill.title || ''; $('billChannel').value = bill.channel || ''; $('billMcc').value = bill.mcc || '';
+        renderCardSelect(bill.cardId || '');
+        $('billCbRate').value = (bill.cbRate !== undefined && bill.cbRate !== null) ? bill.cbRate : getDefaultRate(bill.cardId, bill.channel);
+        $('billCashback').value = fmtDots(parseNum(bill.cashback));
+        manualCashback = Boolean(bill.manualCashback);
+        draftSubs = (bill.subs && bill.subs.length) ? JSON.parse(JSON.stringify(bill.subs.slice(0, MAX_SUBS_PER_BILL))) : [makeSub()];
+        $('saveBillBtn').textContent = 'Cập nhật giao dịch'; $('cancelEditBtn').style.display = 'inline-block';
+        setTab('tx'); renderSubs(); syncCashback(); window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
       $('tabTxBtn').addEventListener('click', function () { setTab('tx'); });
@@ -672,26 +590,21 @@
       $('subsContainer').addEventListener('click', function (e) {
         var delBtn = e.target.closest('[data-delsub]');
         if (!delBtn) return;
-        var idx = Number(delBtn.getAttribute('data-delsub'));
-        draftSubs.splice(idx, 1);
+        draftSubs.splice(Number(delBtn.getAttribute('data-delsub')), 1);
         if (!draftSubs.length) draftSubs = [makeSub()];
         renderSubs(); syncCashback();
       });
 
       function refreshSubProfit(idx) {
-        var box = $('subsContainer').children[idx];
-        if (!box) return;
-        var pEl = box.querySelector('[data-profit="' + idx + '"]');
-        if (!pEl) return;
-        var sub = draftSubs[idx];
-        var profit = parseNum(sub.cost) - parseNum(sub.amount);
+        var box = $('subsContainer').children[idx]; if (!box) return;
+        var pEl = box.querySelector('[data-profit="' + idx + '"]'); if (!pEl) return;
+        var profit = parseNum(draftSubs[idx].cost) - parseNum(draftSubs[idx].amount);
         pEl.className = profit >= 0 ? 'profit-pos' : 'profit-neg';
         pEl.textContent = (profit >= 0 ? '+' : '') + fmtVND(profit);
       }
 
       $('subsContainer').addEventListener('input', function (e) {
-        var inp = e.target.closest('input');
-        if (!inp) return;
+        var inp = e.target.closest('input'); if (!inp) return;
         var i = Number(inp.getAttribute('data-i')), k = inp.getAttribute('data-k');
         if (!draftSubs[i]) return;
         if (inp.type === 'checkbox') { draftSubs[i][k] = inp.checked; renderSubs(); }
@@ -699,93 +612,34 @@
           var num = parseNum(inp.value);
           draftSubs[i][k] = inp.value === '' ? '' : String(num);
           var formatted = inp.value === '' ? '' : fmtDots(num);
-          if (inp.value !== formatted) {
-            inp.value = formatted;
-            try { inp.setSelectionRange(formatted.length, formatted.length); } catch (err) {}
-          }
+          if (inp.value !== formatted) { inp.value = formatted; try { inp.setSelectionRange(formatted.length, formatted.length); } catch (err) {} }
           if (k === 'amount' || k === 'cost') refreshSubProfit(i);
         } else { draftSubs[i][k] = inp.value; }
         syncCashback();
       });
 
-      function bindListActions(containerId) {
-        $(containerId).addEventListener('click', function (e) {
-          var editBtn = e.target.closest('[data-edit]');
-          if (editBtn) {
-            var bill = state.bills.find(function (x) { return x.id === editBtn.getAttribute('data-edit'); });
-            if (!bill) return;
-            editingId = bill.id;
-            $('txDate').value = bill.txDate || ''; $('postDate').value = bill.postDate || '';
-            $('billTitle').value = bill.title || ''; $('billChannel').value = bill.channel || ''; $('billMcc').value = bill.mcc || '';
-            renderCardSelect(bill.cardId || '');
-            $('billCbRate').value = (bill.cbRate !== undefined && bill.cbRate !== null) ? bill.cbRate : getDefaultRate(bill.cardId, bill.channel);
-            $('billCashback').value = fmtDots(parseNum(bill.cashback));
-            manualCashback = Boolean(bill.manualCashback);
-            draftSubs = (bill.subs && bill.subs.length) ? JSON.parse(JSON.stringify(bill.subs.slice(0, MAX_SUBS_PER_BILL))) : [makeSub()];
-            $('saveBillBtn').textContent = 'Cập nhật giao dịch'; $('cancelEditBtn').style.display = 'inline-block';
-            setTab('tx'); renderSubs(); syncCashback(); window.scrollTo({ top: 0, behavior: 'smooth' });
-            return;
-          }
-          var rmBtn = e.target.closest('[data-rm]');
-          if (rmBtn) {
-            state.bills = state.bills.filter(function (x) { return x.id !== rmBtn.getAttribute('data-rm'); });
-            saveState(); renderLists(); renderCards();
-          }
-        });
-      }
-      bindListActions('pendingList');
+      $('pendingList').addEventListener('click', function (e) {
+        var editBtn = e.target.closest('[data-edit]');
+        if (editBtn) { var bill = state.bills.find(function (x) { return x.id === editBtn.getAttribute('data-edit'); }); if (bill) loadBillIntoForm(bill); return; }
+        var rmBtn = e.target.closest('[data-rm]');
+        if (rmBtn) { state.bills = state.bills.filter(function (x) { return x.id !== rmBtn.getAttribute('data-rm'); }); saveState(); renderLists(); renderCards(); }
+      });
 
       $('cardsStack').addEventListener('change', function (e) {
         var fromInp = e.target.closest('[data-rangefrom]');
-        if (fromInp) {
-          var cid = fromInp.getAttribute('data-rangefrom');
-          cardRanges[cid] = cardRanges[cid] || { from: '', to: '' };
-          cardRanges[cid].from = fromInp.value || '';
-          saveCardRanges();
-          renderCards();
-          return;
-        }
+        if (fromInp) { var cid = fromInp.getAttribute('data-rangefrom'); cardRanges[cid] = cardRanges[cid] || { from: '', to: '' }; cardRanges[cid].from = fromInp.value || ''; saveCardRanges(); renderCards(); return; }
         var toInp = e.target.closest('[data-rangeto]');
-        if (toInp) {
-          var cid2 = toInp.getAttribute('data-rangeto');
-          cardRanges[cid2] = cardRanges[cid2] || { from: '', to: '' };
-          cardRanges[cid2].to = toInp.value || '';
-          saveCardRanges();
-          renderCards();
-          return;
-        }
+        if (toInp) { var cid2 = toInp.getAttribute('data-rangeto'); cardRanges[cid2] = cardRanges[cid2] || { from: '', to: '' }; cardRanges[cid2].to = toInp.value || ''; saveCardRanges(); renderCards(); }
       });
 
       $('cardsStack').addEventListener('click', function (e) {
         var clearBtn = e.target.closest('[data-clearrange]');
-        if (clearBtn) {
-          e.stopPropagation();
-          var cid = clearBtn.getAttribute('data-clearrange');
-          delete cardRanges[cid];
-          saveCardRanges();
-          renderCards();
-          return;
-        }
-        if (e.target.closest('[data-stopcard]')) {
-          e.stopPropagation();
-          return;
-        }
+        if (clearBtn) { e.stopPropagation(); delete cardRanges[clearBtn.getAttribute('data-clearrange')]; saveCardRanges(); renderCards(); return; }
+        if (e.target.closest('[data-stopcard]')) { e.stopPropagation(); return; }
         var delBtn = e.target.closest('[data-delcard]');
-        if (delBtn) {
-          e.stopPropagation();
-          var delId = delBtn.getAttribute('data-delcard');
-          customCards = customCards.filter(function (c) { return c.id !== delId; });
-          delete expandedCards[delId];
-          delete cardRanges[delId];
-          saveCustomCards(); saveCardRanges(); renderCardSelect(); renderCards(); syncCashback();
-          return;
-        }
+        if (delBtn) { e.stopPropagation(); var delId = delBtn.getAttribute('data-delcard'); customCards = customCards.filter(function (c) { return c.id !== delId; }); delete expandedCards[delId]; saveCustomCards(); renderCardSelect(); renderCards(); syncCashback(); return; }
         var jumpBtn = e.target.closest('[data-jumpbill]');
-        if (jumpBtn) {
-          e.stopPropagation();
-          handleJumpBill(e);
-          return;
-        }
+        if (jumpBtn) { e.stopPropagation(); var bill = state.bills.find(function (x) { return x.id === jumpBtn.getAttribute('data-jumpbill'); }); if (bill) loadBillIntoForm(bill); return; }
         var cardEl = e.target.closest('[data-togglecard]');
         if (!cardEl) return;
         var cardId = cardEl.getAttribute('data-togglecard');
@@ -837,7 +691,7 @@
         saveState(); resetForm(); renderLists(); renderCards();
       });
       $('exportJsonBtn').addEventListener('click', function () {
-        $('jsonBox').value = JSON.stringify({ version: 2, bills: state.bills, customCards: customCards, cardRanges: cardRanges, exportedAt: new Date().toISOString() }, null, 2);
+        $('jsonBox').value = JSON.stringify({ version: 2, bills: state.bills, customCards: customCards, exportedAt: new Date().toISOString() }, null, 2);
         $('jsonStatus').textContent = 'Đã xuất ' + state.bills.length + ' bill và ' + customCards.length + ' thẻ tùy chỉnh.';
       });
       $('copyJsonBtn').addEventListener('click', function () {
@@ -851,40 +705,23 @@
           var parsed = JSON.parse($('jsonBox').value);
           if (!parsed || !Array.isArray(parsed.bills)) throw new Error('Thiếu mảng bills');
           state.bills = parsed.bills; customCards = Array.isArray(parsed.customCards) ? parsed.customCards : [];
-          if (parsed.cardRanges && typeof parsed.cardRanges === 'object') cardRanges = parsed.cardRanges;
-          saveState(); saveCustomCards(); saveCardRanges(); renderCardSelect(); renderLists(); renderCards(); syncCashback();
+          saveState(); saveCustomCards(); renderCardSelect(); renderLists(); renderCards(); syncCashback();
           $('jsonStatus').textContent = 'Đã nhập ' + state.bills.length + ' bill và ' + customCards.length + ' thẻ tùy chỉnh.';
         } catch (e) { $('jsonStatus').textContent = 'JSON không hợp lệ: ' + e.message; }
       });
 
       $('cardMonthFilter').addEventListener('change', renderCards);
       $('cardSearchInput').addEventListener('input', function () { renderCards(); });
-      function handleJumpBill(e) {
+      $('cardSearchResults').addEventListener('click', function (e) {
         var btn = e.target.closest('[data-jumpbill]');
         if (!btn) return;
-        var billId = btn.getAttribute('data-jumpbill');
-        var pendingBtn = document.querySelector('#pendingList [data-edit="' + billId + '"]');
-        if (pendingBtn) {
-          pendingBtn.click();
-          return;
-        }
-        var bill = state.bills.find(function (x) { return x.id === billId; });
-        if (!bill) return;
-        editingId = bill.id;
-        $('txDate').value = bill.txDate || ''; $('postDate').value = bill.postDate || '';
-        $('billTitle').value = bill.title || ''; $('billChannel').value = bill.channel || ''; $('billMcc').value = bill.mcc || '';
-        renderCardSelect(bill.cardId || '');
-        $('billCbRate').value = (bill.cbRate !== undefined && bill.cbRate !== null) ? bill.cbRate : getDefaultRate(bill.cardId, bill.channel);
-        $('billCashback').value = fmtDots(parseNum(bill.cashback));
-        manualCashback = Boolean(bill.manualCashback);
-        draftSubs = (bill.subs && bill.subs.length) ? JSON.parse(JSON.stringify(bill.subs.slice(0, MAX_SUBS_PER_BILL))) : [makeSub()];
-        $('saveBillBtn').textContent = 'Cập nhật giao dịch'; $('cancelEditBtn').style.display = 'inline-block';
-        setTab('tx'); renderSubs(); syncCashback(); window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-      $('cardSearchResults').addEventListener('click', handleJumpBill);
+        var bill = state.bills.find(function (x) { return x.id === btn.getAttribute('data-jumpbill'); });
+        if (bill) loadBillIntoForm(bill);
+      });
 
       loadState(); renderCardSelect(); renderSubs(); syncCashback(); renderLists(); renderCards();
     })();
   </script>
 </body>
 </html>
+
