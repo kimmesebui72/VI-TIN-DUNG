@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ví thẻ tín dụng — Web Test v9</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --surface: #ffffff;
+      --text: #111827;
+      --muted: #5b6270;
+      --border: #d1d5db;
+      --primary: #14171f;
+      --warn-bg: #fff7ed;
+      --warn-text: #c2410c;
+      --warn-border: #fed7aa;
+      --danger: #b91c1c;
+      --maxw: 600px;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+    .wrap { max-width: var(--maxw); margin: 0 auto; padding: 18px 14px 64px; }
+    h1 { margin: 0 0 4px; font-size: 24px; }
+    .sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; position: relative; z-index: 50; }
+    .tab-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 10px 18px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .panel { background: var(--surface); border: 1px solid #e5e7eb; border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+    .field { margin-bottom: 11px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 4px; }
+    input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #f9fafb; color: var(--text); font-size: 14px; font-family: inherit; }
+    textarea { min-height: 110px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+    .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .sub-box { border: 1px dashed var(--border); border-radius: 12px; padding: 12px; margin-top: 10px; background: #fafafa; }
+    .sub-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 700; gap: 8px; flex-wrap: wrap; }
+    .btn { border: 1px solid var(--border); background: #fff; color: var(--text); border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-danger { color: var(--danger); border-color: #fecaca; background: #fef2f2; padding: 6px 10px; font-size: 12px; }
+    .btn-light { background: rgba(255,255,255,0.18); color: #fff; border-color: rgba(255,255,255,0.35); padding: 6px 10px; font-size: 12px; }
+    .row-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .bill-card { border: 1px solid #e5e7eb; border-radius: 14px; padding: 12px; margin-bottom: 10px; background: #fff; }
+    .warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); border-radius: 10px; padding: 8px 10px; font-size: 12px; margin-top: 8px; }
+    .profit-pos { color: #047857; font-weight: 700; }
+    .profit-neg { color: #b91c1c; font-weight: 700; }
+    .credit-card { border-radius: 16px; padding: 14px; color: #fff; margin-bottom: 12px; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .card-name { font-size: 18px; font-weight: 800; }
+    .card-line { font-size: 13px; margin: 3px 0; }
+    .card-sublist { margin: 6px 0 6px 18px; padding: 0; font-size: 12px; }
+    .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #eef2ff; color: #3730a3; margin-left: 6px; }
+    .muted-small { color: var(--muted); font-size: 12px; }
+    .status-bar { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; border-radius: 10px; padding: 8px 10px; font-size: 12px; margin-bottom: 12px; }
+    .test-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 12px; padding: 10px 12px; margin-bottom: 14px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Ví thẻ tín dụng</h1>
+    <p class="sub">Bản test web v9 · Chạy trực tiếp trên trình duyệt (HTTP/HTTPS hoặc file local có JS).</p>
+    <div id="statusBar" class="status-bar">Đang khởi tạo...</div>
+
+    <div class="test-box">
+      <strong>Checklist test nhanh trên web:</strong>
+      <div class="row-btns" style="margin-top:8px;">
+        <button id="runSmokeBtn" class="btn" type="button">Chạy tự kiểm tra</button>
+        <button id="seedSampleBtn" class="btn" type="button">Nạp 2 bill mẫu</button>
+        <button id="clearAllBtn" class="btn btn-danger" type="button">Xóa dữ liệu test</button>
+      </div>
+      <div id="testLog" class="hint" style="margin-top:6px;">Chưa chạy tự kiểm tra.</div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button id="tabTxBtn" class="tab-btn active" type="button">GIAO DỊCH</button>
+      <button id="tabCardsBtn" class="tab-btn" type="button">Thẻ</button>
+    </div>
+
+    <div id="viewTx">
+      <div class="panel">
+        <div class="grid-2">
+          <div class="field">
+            <label for="txDate">Ngày giao dịch</label>
+            <input id="txDate" type="date" />
+          </div>
+          <div class="field">
+            <label for="postDate">Ngày bút toán</label>
+            <input id="postDate" type="date" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="billTitle">Nội dung (Bill tổng)</label>
+          <input id="billTitle" type="text" placeholder="VD: Thanh toán Shopee nhiều đơn" />
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="billChannel">Kênh</label>
+            <select id="billChannel">
+              <option value="">Chọn kênh</option>
+              <option value="Shopee">Shopee</option>
+              <option value="Lazada">Lazada</option>
+              <option value="Tiktok">Tiktok</option>
+              <option value="Momo">Momo</option>
+              <option value="Vexere">Vexere</option>
+              <option value="Khác">Khác</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="billMcc">MCC</label>
+            <input id="billMcc" type="text" placeholder="Tự động theo kênh" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="billCard">Thẻ tín dụng</label>
+          <select id="billCard"></select>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="billCbRate">% Cashback</label>
+            <input id="billCbRate" type="number" step="0.1" min="0" placeholder="VD: 5" />
+          </div>
+          <div class="field">
+            <label for="billCashback">Cashback (đ)</label>
+            <input id="billCashback" type="text" inputmode="numeric" placeholder="0" />
+          </div>
+        </div>
+        <div id="cashbackNote" class="hint" style="margin-top:-6px; margin-bottom:10px;">Nhập % hoặc chọn thẻ để tự tính.</div>
+
+        <div class="sub-head" style="margin-top: 14px;">
+          <span id="subCountLabel">Đơn con trong bill (1/50)</span>
+          <button id="addSubBtn" class="btn" type="button">+ Thêm đơn con</button>
+        </div>
+        <div id="subsContainer"></div>
+
+        <div class="row-btns">
+          <button id="saveBillBtn" class="btn btn-primary" type="button">Lưu giao dịch</button>
+          <button id="cancelEditBtn" class="btn" type="button" style="display:none;">Hủy sửa</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin:0 0 10px;">Chờ bổ sung</h3>
+        <div id="pendingList"></div>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin:0 0 10px;">Danh sách bill đã lưu</h3>
+        <div id="savedList"></div>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin:0 0 8px;">Sao lưu / Khôi phục JSON</h3>
+        <div class="row-btns" style="margin-top:0; margin-bottom:10px;">
+          <button id="exportJsonBtn" class="btn" type="button">Xuất JSON</button>
+          <button id="importJsonBtn" class="btn" type="button">Nhập JSON</button>
+          <button id="copyJsonBtn" class="btn" type="button">Copy JSON</button>
+        </div>
+        <textarea id="jsonBox" placeholder='Dán JSON backup vào đây rồi bấm "Nhập JSON"...'></textarea>
+        <div id="jsonStatus" class="hint"></div>
+      </div>
+    </div>
+
+    <div id="viewCards" style="display:none;">
+      <div class="panel">
+        <h3 style="margin:0 0 10px;">+ Thêm thẻ tín dụng mới</h3>
+        <div class="grid-2">
+          <div class="field">
+            <label for="newCardName">Tên thẻ</label>
+            <input id="newCardName" type="text" placeholder="VD: VPBank Lady" />
+          </div>
+          <div class="field">
+            <label for="newCardColor">Màu thẻ</label>
+            <select id="newCardColor">
+              <option value="#047857">Xanh ngọc</option>
+              <option value="#1d4ed8">Xanh dương</option>
+              <option value="#6d28d9">Tím</option>
+              <option value="#be185d">Hồng đậm</option>
+              <option value="#b45309">Cam đất</option>
+              <option value="#374151">Xám đậm</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="newCardRate">% Cashback mặc định</label>
+            <input id="newCardRate" type="number" step="0.1" min="0" placeholder="VD: 5" />
+          </div>
+          <div class="field">
+            <label for="newCardCap">Trần tối đa / bill (đ, 0 = không giới hạn)</label>
+            <input id="newCardCap" type="text" inputmode="numeric" placeholder="VD: 100.000" />
+          </div>
+        </div>
+        <div class="field">
+          <label><input id="newCardOnlineOnly" type="checkbox" style="width:auto;margin-right:6px;" />Chỉ áp dụng % cho Shopee, Lazada, Tiktok (kênh khác 0%)</label>
+        </div>
+        <button id="addCardBtn" class="btn btn-primary" type="button">Thêm thẻ</button>
+      </div>
+
+      <div id="cardsStack"></div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var MAX_SUBS_PER_BILL = 50;
+      var STORAGE_KEY = 'viTheTinDung_v2_data';
+      var CUSTOM_CARDS_KEY = 'viTheTinDung_v2_custom_cards';
+      var MCC_MAP = { Shopee: '5262', Lazada: '5411', Tiktok: '5611', Momo: '8999', Vexere: '4722' };
+      var BASE_CARDS = [
+        { id: 'cake', name: 'Cake', color: '#be185d', rateLabel: 'Cashback 20% (<200k max 10.000đ; ≥200k max 50.000đ)', builtin: true },
+        { id: 'vib_max_thien', name: 'VIB MAX Thiện', color: '#1d4ed8', rateLabel: 'Cashback 10%', builtin: true },
+        { id: 'vib_max_my', name: 'VIB MAX Mỹ', color: '#2563eb', rateLabel: 'Cashback 10%', builtin: true },
+        { id: 'vib_2in1_thien', name: 'VIB 2in1 Thiện', color: '#1e3a8a', rateLabel: 'Cashback 3%', builtin: true },
+        { id: 'vib_2in1_my', name: 'VIB 2in1 Mỹ', color: '#1e40af', rateLabel: 'Cashback 3%', builtin: true },
+        { id: 'bidv', name: 'BIDV', color: '#0f766e', rateLabel: 'Cashback 6% (Shopee/Lazada/Tiktok) · 3% (khác)', builtin: true },
+        { id: 'tp_evo', name: 'TP Evo', color: '#6d28d9', rateLabel: 'Cashback 5%', builtin: true }
+      ];
+
+      var state = { bills: [] };
+      var customCards = [];
+      var draftSubs = [makeSub()];
+      var editingId = null;
+      var manualCashback = false;
+      var memoryStore = {};
+      var storageMode = 'memory';
+
+      function $(id) { return document.getElementById(id); }
+      function esc(s) {
+        return String(s || '').replace(/[&<>"']/g, function (m) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m];
+        });
+      }
+      function makeSub() {
+        return { id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), title: '', code: '', amount: '', affiliate: '0', isSale: false, cost: '' };
+      }
+      function parseNum(v) {
+        if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+        var digits = String(v || '').replace(/\D+/g, '');
+        return digits ? Number(digits) : 0;
+      }
+      function fmtDots(n) { return (Math.round(Number(n) || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+      function fmtVND(n) { return fmtDots(n) + ' đ'; }
+      function getAllCards() { return BASE_CARDS.concat(customCards); }
+      function isOnlineChannel(ch) { return ch === 'Shopee' || ch === 'Lazada' || ch === 'Tiktok'; }
+
+      function safeGet(k) {
+        try { var v = window.localStorage.getItem(k); storageMode = 'localStorage'; return v; }
+        catch (e) { return Object.prototype.hasOwnProperty.call(memoryStore, k) ? memoryStore[k] : null; }
+      }
+      function safeSet(k, v) {
+        try { window.localStorage.setItem(k, v); storageMode = 'localStorage'; }
+        catch (e) { memoryStore[k] = v; storageMode = 'memory'; }
+      }
+      function safeRemove(k) {
+        try { window.localStorage.removeItem(k); } catch (e) {}
+        delete memoryStore[k];
+      }
+      function updateStatus(msg) { $('statusBar').textContent = msg + ' · Lưu: ' + storageMode; }
+
+      function setTab(tab) {
+        var isCards = tab === 'cards';
+        $('tabTxBtn').className = 'tab-btn' + (!isCards ? ' active' : '');
+        $('tabCardsBtn').className = 'tab-btn' + (isCards ? ' active' : '');
+        $('viewTx
