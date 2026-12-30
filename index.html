@@ -158,7 +158,29 @@
     </div>
 
     <div id="viewCards" style="display:none;">
-      <div class="panel">
+      <div class="panel" style="margin-bottom: 12px;">
+        <div class="field" style="margin-bottom: 0;">
+          <label for="cardMonthFilter">Thời gian (tháng dương lịch theo ngày bút toán)</label>
+          <select id="cardMonthFilter">
+            <option value="all">Tất cả các tháng</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="summary-grid">
+        <div class="stat-card">
+          <div class="stat-label">Tổng lãi 1 tháng</div>
+          <div id="totalProfitVal" class="stat-val profit-pos">+0 đ</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Tổng affiliate 1 tháng</div>
+          <div id="totalAffiliateVal" class="stat-val">0 đ</div>
+        </div>
+      </div>
+
+      <div id="cardsStack"></div>
+
+      <div class="panel" style="margin-top: 12px;">
         <h3 style="margin:0 0 10px;">+ Thêm thẻ tín dụng mới</h3>
         <div class="grid-2">
           <div class="field">
@@ -192,28 +214,6 @@
         </div>
         <button id="addCardBtn" class="btn btn-primary" type="button">Thêm thẻ</button>
       </div>
-
-      <div class="panel" style="margin-bottom: 12px;">
-        <div class="field" style="margin-bottom: 0;">
-          <label for="cardMonthFilter">Tháng dương (theo ngày bút toán)</label>
-          <select id="cardMonthFilter">
-            <option value="all">Tất cả các tháng</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="summary-grid">
-        <div class="stat-card">
-          <div class="stat-label">Tổng lãi</div>
-          <div id="totalProfitVal" class="stat-val profit-pos">+0 đ</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Tổng affiliate</div>
-          <div id="totalAffiliateVal" class="stat-val">0 đ</div>
-        </div>
-      </div>
-
-      <div id="cardsStack"></div>
     </div>
   </div>
 
