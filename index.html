@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ví thẻ tín dụng</title>
+  <style>
+    :root {
+      --bg: #f4f5f7;
+      --surface: #ffffff;
+      --text: #111827;
+      --muted: #5b6270;
+      --border: #d1d5db;
+      --primary: #14171f;
+      --warn-bg: #fff7ed;
+      --warn-text: #c2410c;
+      --warn-border: #fed7aa;
+      --danger: #b91c1c;
+      --maxw: 560px;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-size: 14px; }
+    .wrap { max-width: var(--maxw); margin: 0 auto; padding: 18px 14px 64px; }
+    h1 { margin: 0 0 4px; font-size: 24px; }
+    .sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tab-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 10px 18px; font-weight: 700; cursor: pointer; }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .panel { background: var(--surface); border: 1px solid #e5e7eb; border-radius: 16px; padding: 14px; margin-bottom: 14px; }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+    .field { margin-bottom: 11px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 4px; }
+    input, select { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #f9fafb; color: var(--text); font-size: 14px; }
+    .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+    .sub-box { border: 1px dashed var(--border); border-radius: 12px; padding: 12px; margin-top: 10px; background: #fafafa; }
+    .sub-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 700; gap: 8px; flex-wrap: wrap; }
+    .btn { border: 1px solid var(--border); background: #fff; color: var(--text); border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn-danger { color: var(--danger); border-color: #fecaca; background: #fef2f2; padding: 6px 10px; font-size: 12px; }
+    .row-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .bill-card { border: 1px solid #e5e7eb; border-radius: 14px; padding: 12px; margin-bottom: 10px; background: #fff; }
+    .warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); border-radius: 10px; padding: 8px 10px; font-size: 12px; margin-top: 8px; }
+    .credit-card { border-radius: 16px; padding: 14px; color: #fff; margin-bottom: 12px; }
+    .card-name { font-size: 18px; font-weight: 800; margin-bottom: 6px; }
+    .card-line { font-size: 13px; margin: 3px 0; }
+    .card-sublist { margin: 6px 0 6px 18px; padding: 0; font-size: 12px; }
+    .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #eef2ff; color: #3730a3; margin-left: 6px; }
+    .muted-small { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Ví thẻ tín dụng</h1>
+    <p class="sub">Dữ liệu lưu trên trình duyệt này (localStorage).</p>
+
+    <div class="tabs">
+      <button id="tabTxBtn" class="tab-btn active" type="button">GIAO DỊCH</button>
+      <button id="tabCardsBtn" class="tab-btn" type="button">Thẻ</button>
+    </div>
+
+    <div id="viewTx">
+      <div class="panel">
+        <div class="grid-2">
+          <div class="field">
+            <label for="txDate">Ngày giao dịch</label>
+            <input id="txDate" type="date" />
+          </div>
+          <div class="field">
+            <label for="postDate">Ngày bút toán</label>
+            <input id="postDate" type="date" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="billTitle">Nội dung (Bill tổng)</label>
+          <input id="billTitle" type="text" placeholder="VD: Thanh toán Shopee nhiều đơn" />
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="billChannel">Kênh</label>
+            <select id="billChannel">
+              <option value="">Chọn kênh</option>
+              <option value="Shopee">Shopee</option>
+              <option value="Lazada">Lazada</option>
+              <option value="Tiktok">Tiktok</option>
+              <option value="Momo">Momo</option>
+              <option value="Vexere">Vexere</option>
+              <option value="Khác">Khác</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="billMcc">MCC</label>
+            <input id="billMcc" type="text" placeholder="Tự động theo kênh" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="billCard">Thẻ tín dụng</label>
+            <select id="billCard">
+              <option value="">Chọn thẻ</option>
+              <option value="cake">Cake</option>
+              <option value="vib_max_thien">VIB MAX Thiện</option>
+              <option value="vib_max_my">VIB MAX Mỹ</option>
+              <option value="vib_2in1_thien">VIB 2in1 Thiện</option>
+              <option value="vib_2in1_my">VIB 2in1 Mỹ</option>
+              <option value="bidv">BIDV</option>
+              <option value="tp_evo">TP Evo</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="billCashback">Cashback (đ)</label>
+            <input id="billCashback" type="number" step="1" placeholder="0" />
+            <div id="cashbackNote" class="hint">Tự tính theo thẻ, kênh và tổng tiền đơn con.</div>
+          </div>
+        </div>
+
+        <div class="sub-head" style="margin-top: 14px;">
+          <span id="subCountLabel">Đơn con trong bill (1/50)</span>
+          <button id="addSubBtn" class="btn" type="button">+ Thêm đơn con</button>
+        </div>
+        <div id="subsContainer"></div>
+
+        <div class="row-btns">
+          <button id="saveBillBtn" class="btn btn-primary" type="button">Lưu giao dịch</button>
+          <button id="cancelEditBtn" class="btn" type="button" style="display:none;">Hủy sửa</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin:0 0 10px;">Chờ bổ sung</h3>
+        <div id="pendingList"></div>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin:0 0 10px;">Danh sách bill đã lưu</h3>
+        <div id="savedList"></div>
+      </div>
+    </div>
+
+    <div id="viewCards" style="display:none;">
+      <div id="cardsStack"></div>
+    </div>
+  </div>
+
+  <script>
+    var MAX_SUBS_PER_BILL = 50;
+    var STORAGE_KEY = 'viTheTinDung_v2_data';
+    var MCC_MAP = { Shopee: '5262', Lazada: '5411', Tiktok: '5611', Momo: '8999', Vexere: '4722' };
+    var CARDS = [
+      { id: 'cake', name: 'Cake', color: '#be185d', rateLabel: 'Cashback 20% (tối đa 50k)' },
+      { id: 'vib_max_thien', name: 'VIB MAX Thiện', color: '#1d4ed8', rateLabel: 'Cashback 10%' },
+      { id: 'vib_max_my', name: 'VIB MAX Mỹ', color: '#2563eb', rateLabel: 'Cashback 10%' },
+      { id: 'vib_2in1_thien', name: 'VIB 2in1 Thiện', color: '#1e3a8a', rateLabel: 'Cashback 3%' },
+      { id: 'vib_2in1_my', name: 'VIB 2in1 Mỹ', color: '#1e40af', rateLabel: 'Cashback 3%' },
+      { id: 'bidv', name: 'BIDV', color: '#0f766e', rateLabel: 'Cashback 6% (Shopee/Lazada/Tiktok)' },
+      { id: 'tp_evo', name: 'TP Evo', color: '#6d28d9', rateLabel: 'Cashback 1%' }
+    ];
+
+    var state = { bills: [] };
+    var draftSubs = [makeSub()];
+    var editingId = null;
+    var manualCashback = false;
+
+    function $(id) { return document.getElementById(id); }
+    function makeSub() { return { id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), title: '', code: '', amount: '', affiliate: '0', isSale: false, cost: '' }; }
+    function fmtVND(n) { return (Math.round(Number(n) || 0)).toLocaleString('vi-VN') + ' đ'; }
+
+    function loadState() {
+      try {
+        var raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.bills)) state.bills = parsed.bills;
+        }
+      } catch (e) {}
+    }
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+    function calcCashback(cardId, channel, amount) {
+      var amt = Number(amount) || 0;
+      if (!cardId || amt <= 0) return { cb: 0, note: 'Tự tính theo thẻ, kênh và tổng tiền đơn con.' };
+      if (cardId === 'cake') return { cb: Math.min(Math.round(amt * 0.2), 50000), note: 'Cake: 20% tối đa 50.000đ/bill' };
+      if (cardId === 'vib_max_thien' || cardId === 'vib_max_my') return { cb: Math.round(amt * 0.1), note: 'VIB MAX: hoàn 10%' };
+      if (cardId === 'vib_2in1_thien' || cardId === 'vib_2in1_my') return { cb: Math.round(amt * 0.03), note: 'VIB 2in1: hoàn 3%' };
+      if (cardId === 'bidv') {
+        var isOnline = channel === 'Shopee' || channel === 'Lazada' || channel === 'Tiktok';
+        var rate = isOnline ? 0.06 : 0.01;
+        return { cb: Math.round(amt * rate), note: 'BIDV: hoàn ' + (rate * 100) + '%' };
+      }
+      if (cardId === 'tp_evo') return { cb: Math.round(amt * 0.01), note: 'TP Evo: hoàn 1%' };
+      return { cb: 0, note: '' };
+    }
+
+    function sumSubs(subs) {
+      return (subs || []).reduce(function (acc, s) {
+        acc.amount += Number(s.amount) || 0;
+        acc.affiliate += (s.affiliate === '' || s.affiliate === null || s.affiliate === undefined) ? 0 : (Number(s.affiliate) || 0);
+        if (s.isSale) acc.profit += (Number(s.amount) || 0) - (Number(s.cost) || 0);
+        return acc;
+      }, { amount: 0, affiliate: 0, profit: 0 });
+    }
+
+    function syncCashback() {
+      var totals = sumSubs(draftSubs);
+      var res = calcCashback($('billCard').value, $('billChannel').value, totals.amount);
+      if (!manualCashback) $('billCashback').value = res.cb;
+      $('cashbackNote').textContent = 'Tổng ' + draftSubs.length + ' đơn con: ' + fmtVND(totals.amount) + ' → ' + fmtVND(manualCashback ? ($('billCashback').value || 0) : res.cb) + ' · ' + res.note + (manualCashback ? ' (đã sửa tay)' : '');
+    }
+
+    function updateSubMeta() {
+      $('subCountLabel').textContent = 'Đơn con trong bill (' + draftSubs.length + '/' + MAX_SUBS_PER_BILL + ')';
+      $('addSubBtn').disabled = draftSubs.length >= MAX_SUBS_PER_BILL;
+    }
+
+    function renderSubs() {
+      var box = $('subsContainer');
+      box.innerHTML = '';
+      draftSubs.forEach(function (sub, idx) {
+        var div = document.createElement('div');
+        div.className = 'sub-box';
+        div.innerHTML =
+          '<div class="sub-head"><span>Đơn con #' + (idx + 1) + '</span>' +
+          (draftSubs.length > 1 ? '<button type="button" class="btn btn-danger" data-del="' + idx + '">Xóa đơn</button>' : '') + '</div>' +
+          '<div class="grid-2"><div class="field"><label>Nội dung đơn con</label><input data-k="title" data-i="' + idx + '" value="' + (sub.title || '') + '" placeholder="VD: Áo thun" /></div>' +
+          '<div class="field"><label>Mã đơn hàng</label><input data-k="code" data-i="' + idx + '" value="' + (sub.code || '') + '" placeholder="VD: SP01" /></div></div>' +
+          '<div class="field"><label>Số tiền giao dịch (đ)</label><input type="number" data-k="amount" data-i="' + idx + '" value="' + (sub.amount || '') + '" placeholder="0" /></div>' +
+          '<div class="field"><label><input type="checkbox" style="width:auto;margin-right:6px;" data-k="isSale" data-i="' + idx + '"' + (sub.isSale ? ' checked' : '') + ' />Bán hàng</label></div>' +
+          '<div class="field"><label>Affiliate (đ)</label><input type="number" data-k="affiliate" data-i="' + idx + '" value="' + (sub.affiliate ?? '0') + '" placeholder="0" /></div>';
+        box.appendChild(div);
+      });
+      box.querySelectorAll('input').forEach(function (inp) {
+        inp.addEventListener('input', function () {
+          var i = Number(inp.dataset.i), k = inp.dataset.k;
+          draftSubs[i][k] = inp.type === 'checkbox' ? inp.checked : inp.value;
+          syncCashback();
+        });
+      });
+      box.querySelectorAll('[data-del]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          draftSubs.splice(Number(btn.dataset.del), 1);
+          if (!draftSubs.length) draftSubs = [makeSub()];
+          renderSubs();
+          syncCashback();
+        });
+      });
+      updateSubMeta();
+    }
+
+    function getMissing(bill) {
+      var miss = [];
+      if (!bill.txDate) miss.push('Ngày giao dịch');
+      if (!bill.cardId) miss.push('Thẻ tín dụng');
+      if (!bill.channel) miss.push('Kênh');
+      var t = sumSubs(bill.subs);
+      if (t.amount <= 0) miss.push('Số tiền đơn con');
+      return miss;
+    }
+
+    function renderLists() {
+      var pending = $('pendingList'), saved = $('savedList');
+      pending.innerHTML = ''; saved.innerHTML = '';
+      state.bills.forEach(function (bill) {
+        var miss = getMissing(bill);
+        var cardObj = CARDS.find(function (c) { return c.id === bill.cardId; });
+        var t = sumSubs(bill.subs);
+        var subCount = (bill.subs && bill.subs.length) || 0;
+        var html = '<div class="bill-card"><strong>' + (bill.title || 'Bill chưa đặt tên') + '</strong> <span class="badge">' + (cardObj ? cardObj.name : 'Chưa chọn thẻ') + '</span>' +
+          '<div class="muted-small">' + (bill.channel || '-') + ' · GD: ' + (bill.txDate || '-') + ' · ' + subCount + ' đơn con · Tổng: ' + fmtVND(t.amount) + ' · CB: ' + fmtVND(bill.cashback) + ' · Aff: ' + fmtVND(t.affiliate) + '</div>' +
+          (miss.length ? '<div class="warn">Thiếu: ' + miss.join(', ') + '</div>' : '') +
+          '<div class="row-btns"><button type="button" class="btn" data-edit="' + bill.id + '">' + (miss.length ? 'Bổ sung' : 'Sửa') + '</button>' +
+          '<button type="button" class="btn btn-danger" data-rm="' + bill.id + '">Xóa</button></div></div>';
+        if (miss.length) pending.innerHTML += html; else saved.innerHTML += html;
+      });
+      if (!pending.innerHTML) pending.innerHTML = '<div class="muted-small">Không có giao dịch chờ bổ sung.</div>';
+      if (!saved.innerHTML) saved.innerHTML = '<div class="muted-small">Chưa có bill nào.</div>';
+
+      document.querySelectorAll('[data-edit]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var bill = state.bills.find(function (x) { return x.id === b.dataset.edit; });
+          if (!bill) return;
+          editingId = bill.id;
+          $('txDate').value = bill.txDate || '';
+          $('postDate').value = bill.postDate || '';
+          $('billTitle').value = bill.title || '';
+          $('billChannel').value = bill.channel || '';
+          $('billMcc').value = bill.mcc || '';
+          $('billCard').value = bill.cardId || '';
+          $('billCashback').value = bill.cashback ?? 0;
+          manualCashback = Boolean(bill.manualCashback);
+          draftSubs = (bill.subs && bill.subs.length) ? JSON.parse(JSON.stringify(bill.subs.slice(0, MAX_SUBS_PER_BILL))) : [makeSub()];
+          $('saveBillBtn').textContent = 'Cập nhật giao dịch';
+          $('cancelEditBtn').style.display = 'inline-block';
+          renderSubs(); syncCashback();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+      document.querySelectorAll('[data-rm]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          state.bills = state.bills.filter(function (x) { return x.id !== b.dataset.rm; });
+          saveState(); renderLists(); renderCards();
+        });
+      });
+    }
+
+    function renderCards() {
+      var stack = $('cardsStack');
+      stack.innerHTML = '';
+      CARDS.forEach(function (card) {
+        var bills = state.bills.filter(function (b) { return b.cardId === card.id; });
+        var spent = 0, cb = 0, aff = 0, online = 0, other = 0;
+        bills.forEach(function (b) {
+          var t = sumSubs(b.subs);
+          spent += t.amount; aff += t.affiliate; cb += Number(b.cashback) || 0;
+          if (card.id === 'bidv') {
+            if (b.channel === 'Shopee' || b.channel === 'Lazada' || b.channel === 'Tiktok') online += t.amount;
+            else other += t.amount;
+          }
+        });
+        var div = document.createElement('div');
+        div.className = 'credit-card';
+        div.style.background = card.color;
+        div.innerHTML =
+          '<div class="card-name">' + card.name + '</div>' +
+          '<div class="card-line">Đã giao dịch: <strong>' + fmtVND(spent) + '</strong></div>' +
+          '<div class="card-line">' + card.rateLabel + ': <strong>' + fmtVND(cb) + '</strong></div>' +
+          (card.id === 'bidv' ? '<ul class="card-sublist"><li>Shopee, Lazada, Tiktok: ' + fmtVND(online) + '</li><li>Kênh khác: ' + fmtVND(other) + '</li></ul>' : '') +
+          '<div class="card-line">Affiliate: <strong>' + fmtVND(aff) + '</strong></div>';
+        stack.appendChild(div);
+      });
+    }
+
+    function resetForm() {
+      editingId = null; manualCashback = false;
+      $('txDate').value = ''; $('postDate').value = ''; $('billTitle').value = '';
+      $('billChannel').value = ''; $('billMcc').value = ''; $('billCard').value = '';
+      $('billCashback').value = ''; draftSubs = [makeSub()];
+      $('saveBillBtn').textContent = 'Lưu giao dịch';
+      $('cancelEditBtn').style.display = 'none';
+      renderSubs(); syncCashback();
+    }
+
+    $('tabTxBtn').addEventListener('click', function () {
+      $('tabTxBtn').classList.add('active'); $('tabCardsBtn').classList.remove('active');
+      $('viewTx').style.display = 'block'; $('viewCards').style.display = 'none';
+    });
+    $('tabCardsBtn').addEventListener('click', function () {
+      $('tabCardsBtn').classList.add('active'); $('tabTxBtn').classList.remove('active');
+      $('viewTx').style.display = 'none'; $('viewCards').style.display = 'block';
+      renderCards();
+    });
+    $('billChannel').addEventListener('change', function () {
+      if (MCC_MAP[$('billChannel').value]) $('billMcc').value = MCC_MAP[$('billChannel').value];
+      manualCashback = false; syncCashback();
+    });
+    $('billCard').addEventListener('change', function () { manualCashback = false; syncCashback(); });
+    $('billCashback').addEventListener('input', function () { manualCashback = true; syncCashback(); });
+    $('addSubBtn').addEventListener('click', function () {
+      if (draftSubs.length >= MAX_SUBS_PER_BILL) {
+        alert('Tối đa 50 đơn con trong 1 bill.');
+        updateSubMeta();
+        return;
+      }
+      draftSubs.push(makeSub());
+      renderSubs();
+      syncCashback();
+    });
+    $('cancelEditBtn').addEventListener('click', resetForm);
+    $('saveBillBtn').addEventListener('click', function () {
+      var trimmedSubs = draftSubs.slice(0, MAX_SUBS_PER_BILL);
+      var t = sumSubs(trimmedSubs);
+      var bill = {
+        id: editingId || ('b_' + Date.now()),
+        txDate: $('txDate').value,
+        postDate: $('postDate').value,
+        title: $('billTitle').value.trim(),
+        channel: $('billChannel').value,
+        mcc: $('billMcc').value.trim(),
+        cardId: $('billCard').value,
+        cashback: $('billCashback').value === '' ? calcCashback($('billCard').value, $('billChannel').value, t.amount).cb : Number($('billCashback').value),
+        manualCashback: manualCashback,
+        subs: JSON.parse(JSON.stringify(trimmedSubs))
+      };
+      var idx = state.bills.findIndex(function (x) { return x.id === bill.id; });
+      if (idx >= 0) state.bills[idx] = bill; else state.bills.unshift(bill);
+      saveState(); resetForm(); renderLists(); renderCards();
+    });
+
+    loadState(); renderSubs(); syncCashback(); renderLists(); renderCards();
+  </script>
+</body>
+</html>
