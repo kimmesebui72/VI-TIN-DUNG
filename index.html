@@ -708,9 +708,7 @@
             ? (' · Giá bán: ' + fmtVND(t.cost) + ' · <span class="' + (t.profit >= 0 ? 'profit-pos' : 'profit-neg') + '">Lãi/Lỗ: ' + (t.profit >= 0 ? '+' : '') + fmtVND(t.profit) + '</span>') : '';
           pending.innerHTML += '<div class="bill-card"><strong>' + esc(bill.title || 'Bill chưa đặt tên') + '</strong> <span class="badge">' + esc(cardObj ? cardObj.name : 'Chưa chọn thẻ') + '</span>' +
             '<div class="muted-small">' + esc(bill.channel || '-') + ' · GD: ' + esc(bill.txDate || '-') + ' · ' + subCount + ' đơn con · Tổng: ' + fmtVND(t.amount) + ' · CB: ' + fmtVND(t.cashback) + rateTxt + ' · Aff: ' + fmtVND(t.affiliate) + saleTxt + retTxt + '</div>' +
-            '<div class="warn">Thiếu: ' + miss.join(', ') + '</div>' +
-            renderQuickFixHtml(bill, miss, allCards) +
-            '<div class="row-btns"><button type="button" class="btn" data-edit="' + esc(bill.id) + '">Bổ sung đầy đủ</button><button type="button" class="btn btn-danger" data-rm="' + esc(bill.id) + '">Xóa</button></div></div>';
+            '<div class="row-btns"><button type="button" class="btn" data-edit="' + esc(bill.id) + '">Bổ sung</button><button type="button" class="btn btn-danger" data-rm="' + esc(bill.id) + '">Xóa</button></div></div>';
         });
         if (!pending.innerHTML) pending.innerHTML = '<div class="muted-small">Không có giao dịch chờ bổ sung.</div>';
 
@@ -951,7 +949,7 @@
         syncCashback();
       });
       bindListActions('pendingList'); bindListActions('returnList'); bindListActions('txSearchResults');
-      bindQuickFix('pendingList'); bindQuickFix('txSearchResults');
+      bindQuickFix('txSearchResults');
       $('txSearchInput').addEventListener('input', renderTxSearch);
       $('txSearchClearBtn').addEventListener('click', function () { $('txSearchInput').value = ''; renderTxSearch(); });
       $('billCbEnabled').addEventListener('change', function () { manualCashback = false; syncCashback(); });
