@@ -625,6 +625,10 @@
         if (hasEmptySubTitle) miss.push('Nội dung đơn con');
         var hasEmptySubAff = subs.some(function (s) { return s.affiliate === '' || s.affiliate === undefined || s.affiliate === null || String(s.affiliate).trim() === ''; });
         if (hasEmptySubAff) miss.push('Affiliate');
+        var hasEmptySalePrice = subs.some(function (s) {
+          return s.isSale && !s.isReturn && (s.cost === '' || s.cost === undefined || s.cost === null || String(s.cost).trim() === '');
+        });
+        if (hasEmptySalePrice) miss.push('Giá bán');
         return miss;
       }
 
@@ -1388,3 +1392,4 @@
   </script>
 </body>
 </html>
+
