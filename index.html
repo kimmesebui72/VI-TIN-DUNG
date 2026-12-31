@@ -51,6 +51,8 @@
     .bill-action-btns { display: flex; gap: 8px; flex-wrap: wrap; }
     .bill-code-note { font-size: 12px; color: var(--muted); font-weight: 600; word-break: break-word; }
     .bill-card { border: 1px solid #e5e7eb; border-radius: 14px; padding: 12px; margin-bottom: 10px; background: #fff; }
+    .bill-card.clickable { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+    .bill-card.clickable.expanded { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
     .warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); border-radius: 10px; padding: 8px 10px; font-size: 12px; margin-top: 8px; }
     .quick-fix-box { margin-top: 10px; padding: 10px; border-radius: 12px; background: #f9fafb; border: 1px solid #e5e7eb; }
     .quick-fix-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
@@ -415,6 +417,7 @@
       var editingId = null;
       var manualCashback = false;
       var expandedCards = {};
+      var expandedPendingBills = {};
       var cardRanges = {};
       var memoryStore = {};
 
@@ -710,13 +713,16 @@
             var code = s && s.code ? String(s.code).trim() : '';
             if (code && !codeSeen[code]) { codeSeen[code] = true; uniqueCodes.push(code); }
           });
+          var isExpanded = Boolean(expandedPendingBills[bill.id]);
           var rateTxt = (bill.cbRate !== undefined && bill.cbRate !== '') ? (' (' + bill.cbRate + '%)') : '';
           var retTxt = t.returnCount > 0 ? (' · <span class="warn" style="display:inline-block;padding:2px 6px;margin:0;">Trả hàng: ' + t.returnCount + ' đơn (' + fmtVND(t.returnedAmount) + ')</span>') : '';
           var saleTxt = t.cost > 0 || subs.some(function (s) { return s.isSale; })
             ? (' · Giá bán: ' + fmtVND(t.cost) + ' · <span class="' + (t.profit >= 0 ? 'profit-pos' : 'profit-neg') + '">Lãi/Lỗ: ' + (t.profit >= 0 ? '+' : '') + fmtVND(t.profit) + '</span>') : '';
           var codeHtml = uniqueCodes.length ? '<div class="bill-code-note">Mã: ' + esc(uniqueCodes.join(', ')) + '</div>' : '';
-          pending.innerHTML += '<div class="bill-card"><strong>' + esc(bill.title || 'Bill chưa đặt tên') + '</strong> <span class="badge">' + esc(cardObj ? cardObj.name : 'Chưa chọn thẻ') + '</span>' +
+          var quickFixHtml = isExpanded ? renderQuickFixHtml(bill, miss, allCards) : '';
+          pending.innerHTML += '<div class="bill-card clickable' + (isExpanded ? ' expanded' : '') + '" data-togglepending="' + esc(bill.id) + '"><strong>' + esc(bill.title || 'Bill chưa đặt tên') + '</strong> <span class="badge">' + esc(cardObj ? cardObj.name : 'Chưa chọn thẻ') + '</span>' +
             '<div class="muted-small">' + esc(bill.channel || '-') + ' · GD: ' + esc(bill.txDate || '-') + ' · ' + subCount + ' đơn con · Tổng: ' + fmtVND(t.amount) + ' · CB: ' + fmtVND(t.cashback) + rateTxt + ' · Aff: ' + fmtVND(t.affiliate) + saleTxt + retTxt + '</div>' +
+            quickFixHtml +
             '<div class="bill-action-row"><div class="bill-action-btns"><button type="button" class="btn" data-edit="' + esc(bill.id) + '">Bổ sung</button><button type="button" class="btn btn-danger" data-rm="' + esc(bill.id) + '">Xóa</button></div>' + codeHtml + '</div></div>';
         });
         if (!pending.innerHTML) pending.innerHTML = '<div class="muted-small">Không có giao dịch chờ bổ sung.</div>';
@@ -742,6 +748,9 @@
       function bindQuickFix(containerId) {
         var box = $(containerId);
         if (!box) return;
+        box.addEventListener('click', function (e) {
+          if (e.target.closest('[data-qfbill]') && !e.target.closest('[data-qfsave]')) e.stopPropagation();
+        });
         box.addEventListener('input', function (e) {
           var inp = e.target.closest('input[data-qfsub="affiliate"], input[data-qfsub="cost"]');
           if (!inp) return;
@@ -751,6 +760,7 @@
         box.addEventListener('click', function (e) {
           var btn = e.target.closest('[data-qfsave]');
           if (!btn) return;
+          e.stopPropagation();
           var billId = btn.getAttribute('data-qfsave');
           var bill = state.bills.find(function (x) { return x.id === billId; });
           if (!bill) return;
@@ -779,6 +789,7 @@
             bill.cbRate = bill.cbRate || cbCalc.rate;
             bill.cashback = cbCalc.cb;
           }
+          if (!getMissing(bill).length) delete expandedPendingBills[billId];
           saveState();
           renderLists();
           renderCards();
@@ -904,7 +915,14 @@
         $(containerId).addEventListener('click', function (e) {
           var editBtn = e.target.closest('[data-edit]');
           if (editBtn) {
-            var bill = state.bills.find(function (x) { return x.id === editBtn.getAttribute('data-edit'); }); if (!bill) return;
+            e.stopPropagation();
+            var billId = editBtn.getAttribute('data-edit');
+            var bill = state.bills.find(function (x) { return x.id === billId; }); if (!bill) return;
+            if (containerId === 'pendingList' && getMissing(bill).length) {
+              expandedPendingBills[billId] = !expandedPendingBills[billId];
+              renderLists();
+              return;
+            }
             editingId = bill.id; $('txDate').value = bill.txDate || ''; $('postDate').value = bill.postDate || ''; $('billTitle').value = bill.title || ''; $('billChannel').value = bill.channel || ''; $('billMcc').value = bill.mcc || '';
             renderCardSelect(bill.cardId || ''); $('billCbEnabled').checked = bill.cbEnabled !== false; $('billCbRate').value = (bill.cbEnabled === false) ? '' : (bill.cbRate !== undefined ? bill.cbRate : getDefaultRate(bill.cardId, bill.channel));
             $('billCashback').value = fmtDots(parseNum(bill.cashback)); manualCashback = Boolean(bill.manualCashback);
@@ -914,7 +932,21 @@
             return;
           }
           var rmBtn = e.target.closest('[data-rm]');
-          if (rmBtn) { state.bills = state.bills.filter(function (x) { return x.id !== rmBtn.getAttribute('data-rm'); }); saveState(); renderLists(); renderCards(); }
+          if (rmBtn) {
+            e.stopPropagation();
+            var rmId = rmBtn.getAttribute('data-rm');
+            delete expandedPendingBills[rmId];
+            state.bills = state.bills.filter(function (x) { return x.id !== rmId; }); saveState(); renderLists(); renderCards();
+            return;
+          }
+          if (containerId === 'pendingList') {
+            var cardEl = e.target.closest('[data-togglepending]');
+            if (cardEl) {
+              var tid = cardEl.getAttribute('data-togglepending');
+              expandedPendingBills[tid] = !expandedPendingBills[tid];
+              renderLists();
+            }
+          }
         });
       }
 
@@ -958,7 +990,7 @@
         syncCashback();
       });
       bindListActions('pendingList'); bindListActions('returnList'); bindListActions('txSearchResults');
-      bindQuickFix('txSearchResults');
+      bindQuickFix('pendingList'); bindQuickFix('txSearchResults');
       $('txSearchInput').addEventListener('input', renderTxSearch);
       $('txSearchClearBtn').addEventListener('click', function () { $('txSearchInput').value = ''; renderTxSearch(); });
       $('billCbEnabled').addEventListener('change', function () { manualCashback = false; syncCashback(); });
@@ -979,6 +1011,7 @@
         };
         var idx = state.bills.findIndex(function (x) { return x.id === bill.id; });
         if (idx >= 0) state.bills[idx] = bill; else state.bills.unshift(bill);
+        delete expandedPendingBills[bill.id];
         saveState(); resetForm(); renderLists(); renderCards();
       });
       $('cardsStack').addEventListener('change', function (e) {
