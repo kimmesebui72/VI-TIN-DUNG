@@ -1180,6 +1180,8 @@
         box.innerHTML = profitItems.map(function (it) {
           var amt = Number(it.amount) || 0;
           var qty = Number(it.qty) > 0 ? Math.floor(Number(it.qty)) : 1;
+          var origPrice = it.origPrice !== undefined ? parseNum(it.origPrice) : amt;
+          var totalOrig = it.totalOrigPrice !== undefined ? parseNum(it.totalOrigPrice) : (origPrice * qty);
           var sellQty = Number(it.sellQty) > 0 ? Math.floor(Number(it.sellQty)) : 1;
           var totalSell = it.totalSell !== undefined ? Number(it.totalSell) : (parseNum(it.sell) * sellQty);
           var diff = Number(it.diff) || 0;
@@ -1188,9 +1190,10 @@
           var total = comm + coinVal + diff;
           sumAmt += amt; sumDiff += diff; sumTotal += total;
           var isEditing = editingProfitId === it.id;
+          var origText = 'Giá gốc: ' + fmtVND(origPrice) + (qty > 1 ? (' (Tổng: ' + fmtVND(totalOrig) + ')') : '');
           return '<div class="bill-card' + (isEditing ? ' expanded' : '') + '">' +
             '<div style="display:flex;justify-content:space-between;gap:8px;"><strong>' + esc(it.name || 'SP') + '</strong><span class="' + (total >= 0 ? 'profit-pos' : 'profit-neg') + '">' + (total >= 0 ? '+' : '') + fmtVND(total) + '</span></div>' +
-            '<div class="profit-item-meta">SL mua: ' + qty + ' · GD: ' + fmtVND(amt) + ' · Bán: ' + fmtVND(totalSell) + ' (SL ' + sellQty + ') · HH: ' + fmtVND(comm) + ' · Xu: ' + fmtVND(coinVal) + '</div>' +
+            '<div class="profit-item-meta">' + origText + ' · SL mua: ' + qty + ' · GD: ' + fmtVND(amt) + ' · Bán: ' + fmtVND(totalSell) + ' (SL ' + sellQty + ') · HH: ' + fmtVND(comm) + ' · Xu: ' + fmtVND(coinVal) + '</div>' +
             '<div class="row-btns"><button type="button" class="btn" style="padding:6px 10px;font-size:12px;" data-editpf="' + esc(it.id) + '">Sửa</button><button type="button" class="btn btn-danger" data-delpf="' + esc(it.id) + '">Xóa</button></div></div>';
         }).join('') || '<div class="muted-small">Chưa có sản phẩm nào.</div>';
         $('pfSumAmount').textContent = fmtVND(sumAmt);
