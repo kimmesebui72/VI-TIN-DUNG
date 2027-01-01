@@ -898,17 +898,33 @@
         renderSubs(); syncCashback();
       }
 
+      function openBillInForm(bill) {
+        if (!bill) return;
+        editingId = bill.id;
+        $('txDate').value = bill.txDate || '';
+        $('postDate').value = bill.postDate || '';
+        $('billTitle').value = bill.title || '';
+        $('billChannel').value = bill.channel || '';
+        $('billMcc').value = bill.mcc || '';
+        renderCardSelect(bill.cardId || '');
+        $('billCbEnabled').checked = bill.cbEnabled !== false;
+        $('billCbRate').value = (bill.cbEnabled === false) ? '' : (bill.cbRate !== undefined ? bill.cbRate : getDefaultRate(bill.cardId, bill.channel));
+        $('billCashback').value = fmtDots(parseNum(bill.cashback));
+        manualCashback = Boolean(bill.manualCashback);
+        draftSubs = (bill.subs && bill.subs.length) ? JSON.parse(JSON.stringify(bill.subs.slice(0, MAX_SUBS_PER_BILL))) : [makeSub()];
+        $('saveBillBtn').textContent = 'Cập nhật giao dịch';
+        $('cancelEditBtn').style.display = 'inline-block';
+        setTab('tx');
+        renderSubs();
+        syncCashback();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
       function handleJumpBill(e) {
         var btn = e.target.closest('[data-jumpbill]'); if (!btn) return;
         var billId = btn.getAttribute('data-jumpbill');
-        var pendingBtn = document.querySelector('#pendingList [data-edit="' + billId + '"]');
-        if (pendingBtn) { pendingBtn.click(); return; }
-        var bill = state.bills.find(function (x) { return x.id === billId; }); if (!bill) return;
-        editingId = bill.id; $('txDate').value = bill.txDate || ''; $('postDate').value = bill.postDate || ''; $('billTitle').value = bill.title || ''; $('billChannel').value = bill.channel || ''; $('billMcc').value = bill.mcc || '';
-        renderCardSelect(bill.cardId || ''); $('billCbEnabled').checked = bill.cbEnabled !== false; $('billCbRate').value = bill.cbRate || ''; $('billCashback').value = fmtDots(parseNum(bill.cashback)); manualCashback = Boolean(bill.manualCashback);
-        draftSubs = (bill.subs && bill.subs.length) ? JSON.parse(JSON.stringify(bill.subs.slice(0, MAX_SUBS_PER_BILL))) : [makeSub()];
-        $('saveBillBtn').textContent = 'Cập nhật giao dịch'; $('cancelEditBtn').style.display = 'inline-block';
-        setTab('tx'); renderSubs(); syncCashback(); window.scrollTo({ top: 0, behavior: 'smooth' });
+        var bill = state.bills.find(function (x) { return x.id === billId; });
+        openBillInForm(bill);
       }
 
       function bindListActions(containerId) {
@@ -923,12 +939,7 @@
               renderLists();
               return;
             }
-            editingId = bill.id; $('txDate').value = bill.txDate || ''; $('postDate').value = bill.postDate || ''; $('billTitle').value = bill.title || ''; $('billChannel').value = bill.channel || ''; $('billMcc').value = bill.mcc || '';
-            renderCardSelect(bill.cardId || ''); $('billCbEnabled').checked = bill.cbEnabled !== false; $('billCbRate').value = (bill.cbEnabled === false) ? '' : (bill.cbRate !== undefined ? bill.cbRate : getDefaultRate(bill.cardId, bill.channel));
-            $('billCashback').value = fmtDots(parseNum(bill.cashback)); manualCashback = Boolean(bill.manualCashback);
-            draftSubs = (bill.subs && bill.subs.length) ? JSON.parse(JSON.stringify(bill.subs.slice(0, MAX_SUBS_PER_BILL))) : [makeSub()];
-            $('saveBillBtn').textContent = 'Cập nhật giao dịch'; $('cancelEditBtn').style.display = 'inline-block';
-            setTab('tx'); renderSubs(); syncCashback(); window.scrollTo({ top: 0, behavior: 'smooth' });
+            openBillInForm(bill);
             return;
           }
           var rmBtn = e.target.closest('[data-rm]');
