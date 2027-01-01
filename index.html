@@ -23,8 +23,8 @@
     .wrap { max-width: var(--maxw); margin: 0 auto; padding: 18px 14px 64px; }
     h1 { margin: 0 0 4px; font-size: 24px; }
     .sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
-    .tabs { display: flex; gap: 8px; margin-bottom: 14px; position: relative; z-index: 50; }
-    .tab-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 10px 18px; font-weight: 700; cursor: pointer; touch-action: manipulation; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 14px; position: relative; z-index: 50; flex-wrap: wrap; }
+    .tab-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 9px 12px; font-size: 13px; font-weight: 700; cursor: pointer; touch-action: manipulation; white-space: nowrap; }
     .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .panel { background: var(--surface); border: 1px solid #e5e7eb; border-radius: 16px; padding: 14px; margin-bottom: 14px; }
     .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
@@ -39,7 +39,7 @@
     label { display: block; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 4px; }
     input, select, textarea { width: 100%; max-width: 100%; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #f9fafb; color: var(--text); font-size: 14px; font-family: inherit; }
     input:disabled { opacity: 0.45; background: #eef0f3; color: #9ca3af; cursor: not-allowed; }
-    input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 42px; line-height: 1.2; position: relative; z-index: 1; }
+    input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: none; min-height: 42px; line-height: 1.2; position: relative; z-index: 1; }
     .field { margin-bottom: 11px; min-width: 0; }
     textarea { min-height: 110px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
     .hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
@@ -106,6 +106,11 @@
     .search-row { display: flex; gap: 8px; align-items: center; }
     .search-row input { flex: 1 1 auto; }
     .search-results-wrap { margin-top: 10px; }
+    .dow-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .dow-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); background: #f9fafb; border-radius: 8px; padding: 6px 9px; font-size: 12px; font-weight: 700; color: #374151; cursor: pointer; margin: 0; }
+    .dow-chip input[type="checkbox"] { width: 15px; height: 15px; margin: 0; min-width: 15px; }
+    .promo-month-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #f3f4f6; border-radius: 10px; font-weight: 800; font-size: 13px; margin: 10px 0 8px; }
+    .promo-month-head:first-child { margin-top: 0; }
   </style>
 </head>
 <body>
@@ -116,6 +121,7 @@
       <button id="tabTxBtn" class="tab-btn active" type="button" data-tab="tx">GIAO DỊCH</button>
       <button id="tabCardsBtn" class="tab-btn" type="button" data-tab="cards">Thẻ</button>
       <button id="tabProfitBtn" class="tab-btn" type="button" data-tab="profit">Tính lãi/lỗ</button>
+      <button id="tabPromoBtn" class="tab-btn" type="button" data-tab="promo">Khuyến mãi</button>
     </div>
 
     <div id="viewTx">
@@ -460,6 +466,55 @@
         <div id="profitList"></div>
       </div>
     </div>
+
+    <div id="viewPromo" style="display:none;">
+      <div class="panel">
+        <div class="sub-head" style="margin-bottom: 10px;">
+          <h3 id="promoFormTitle" style="margin:0;">Thêm chương trình khuyến mãi</h3>
+          <button id="resetPromoBtn" class="btn" type="button">Làm mới</button>
+        </div>
+
+        <div class="field">
+          <label for="pmName">Tên chương trình</label>
+          <input id="pmName" type="text" placeholder="VD: Flash Sale Shopee 0h" />
+        </div>
+
+        <div class="field">
+          <label>Thứ (tick chọn từ T2 đến CN)</label>
+          <div class="dow-grid" id="pmDaysWrap">
+            <label class="dow-chip"><input type="checkbox" value="T2" data-pmdow="1" />T2</label>
+            <label class="dow-chip"><input type="checkbox" value="T3" data-pmdow="1" />T3</label>
+            <label class="dow-chip"><input type="checkbox" value="T4" data-pmdow="1" />T4</label>
+            <label class="dow-chip"><input type="checkbox" value="T5" data-pmdow="1" />T5</label>
+            <label class="dow-chip"><input type="checkbox" value="T6" data-pmdow="1" />T6</label>
+            <label class="dow-chip"><input type="checkbox" value="T7" data-pmdow="1" />T7</label>
+            <label class="dow-chip"><input type="checkbox" value="CN" data-pmdow="1" />CN</label>
+          </div>
+        </div>
+
+        <div class="grid-2 date-grid">
+          <div class="field">
+            <label for="pmDate">Ngày diễn ra</label>
+            <input id="pmDate" type="date" />
+          </div>
+          <div class="field">
+            <label for="pmTime">Thời gian bắt đầu (giờ)</label>
+            <input id="pmTime" type="time" />
+          </div>
+        </div>
+
+        <div class="row-btns">
+          <button id="savePromoBtn" class="btn btn-primary" type="button">Lưu khuyến mãi</button>
+          <button id="cancelPromoEditBtn" class="btn" type="button" style="display:none;">Hủy sửa</button>
+        </div>
+        <div id="promoPruneNote" class="hint" style="margin-top:8px;">Ngày nào đã qua sẽ tự động bị xóa.</div>
+      </div>
+
+      <div class="panel">
+        <h3 style="margin:0 0 10px;">Tổng hợp khuyến mãi theo tháng</h3>
+        <div id="promoList"></div>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -469,6 +524,7 @@
       var CUSTOM_CARDS_KEY = 'viTheTinDung_v2_custom_cards';
       var CARD_RANGES_KEY = 'viTheTinDung_v2_card_ranges';
       var PROFIT_KEY = 'viTheTinDung_v2_profit_items';
+      var PROMO_KEY = 'viTheTinDung_v2_promos';
       var MCC_MAP = { Shopee: '5262', Lazada: '5411', Tiktok: '5611', Momo: '8999', Vexere: '4722' };
       var BASE_CARDS = [
         { id: 'cake', name: 'Cake', color: '#be185d', rateLabel: 'Cashback 20% (<200k max 10.000đ; ≥200k max 50.000đ)', builtin: true },
@@ -483,9 +539,11 @@
       var state = { bills: [] };
       var customCards = [];
       var profitItems = [];
+      var promos = [];
       var draftSubs = [makeSub()];
       var editingId = null;
       var editingProfitId = null;
+      var editingPromoId = null;
       var manualCashback = false;
       var expandedCards = {};
       var expandedPendingBills = {};
@@ -512,6 +570,14 @@
       function getAllCards() { return BASE_CARDS.concat(customCards); }
       function isOnlineChannel(ch) { return ch === 'Shopee' || ch === 'Lazada' || ch === 'Tiktok'; }
 
+      function getTodayKey() {
+        var now = new Date();
+        var y = now.getFullYear();
+        var m = String(now.getMonth() + 1).padStart(2, '0');
+        var d = String(now.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + d;
+      }
+
       function safeGet(k) {
         try { return window.localStorage.getItem(k); }
         catch (e) { return Object.prototype.hasOwnProperty.call(memoryStore, k) ? memoryStore[k] : null; }
@@ -524,14 +590,18 @@
       function setTab(tab) {
         var isCards = tab === 'cards';
         var isProfit = tab === 'profit';
-        $('tabTxBtn').className = 'tab-btn' + (!isCards && !isProfit ? ' active' : '');
+        var isPromo = tab === 'promo';
+        $('tabTxBtn').className = 'tab-btn' + (!isCards && !isProfit && !isPromo ? ' active' : '');
         $('tabCardsBtn').className = 'tab-btn' + (isCards ? ' active' : '');
         $('tabProfitBtn').className = 'tab-btn' + (isProfit ? ' active' : '');
-        $('viewTx').style.display = (!isCards && !isProfit) ? 'block' : 'none';
+        $('tabPromoBtn').className = 'tab-btn' + (isPromo ? ' active' : '');
+        $('viewTx').style.display = (!isCards && !isProfit && !isPromo) ? 'block' : 'none';
         $('viewCards').style.display = isCards ? 'block' : 'none';
         $('viewProfit').style.display = isProfit ? 'block' : 'none';
+        $('viewPromo').style.display = isPromo ? 'block' : 'none';
         if (isCards) renderCards();
         if (isProfit) { syncProfitCalc(); renderProfitList(); }
+        if (isPromo) { pruneExpiredPromos(); renderPromoList(); }
       }
 
       function loadState() {
@@ -1203,6 +1273,107 @@
         $('pfSumTotal').textContent = (sumTotal >= 0 ? '+' : '') + fmtVND(sumTotal);
       }
 
+      /* ===== KHUYẾN MÃI ===== */
+      function loadPromos() {
+        try { var raw = safeGet(PROMO_KEY); if (raw) { var p = JSON.parse(raw); if (Array.isArray(p)) promos = p; } } catch (e) {}
+      }
+      function savePromos() { safeSet(PROMO_KEY, JSON.stringify(promos)); }
+      function pruneExpiredPromos() {
+        var today = getTodayKey();
+        var before = promos.length;
+        promos = promos.filter(function (item) {
+          var d = item && item.date ? String(item.date).trim() : '';
+          if (!d) return true;
+          return d >= today;
+        });
+        var removed = before - promos.length;
+        if (removed > 0) savePromos();
+        var note = $('promoPruneNote');
+        if (note) {
+          note.textContent = removed > 0
+            ? ('Đã tự động xóa ' + removed + ' khuyến mãi quá hạn (trước ' + today + ').')
+            : ('Ngày nào đã qua (trước ' + today + ') sẽ tự động bị xóa.');
+        }
+      }
+      function getSelectedPromoDays() {
+        var out = [];
+        document.querySelectorAll('#pmDaysWrap input[data-pmdow="1"]').forEach(function (chk) {
+          if (chk.checked) out.push(chk.value);
+        });
+        return out;
+      }
+      function setSelectedPromoDays(days) {
+        var map = {};
+        (Array.isArray(days) ? days : []).forEach(function (d) { map[d] = true; });
+        document.querySelectorAll('#pmDaysWrap input[data-pmdow="1"]').forEach(function (chk) {
+          chk.checked = Boolean(map[chk.value]);
+        });
+      }
+      function resetPromoForm() {
+        editingPromoId = null;
+        $('pmName').value = '';
+        setSelectedPromoDays([]);
+        $('pmDate').value = '';
+        $('pmTime').value = '';
+        $('promoFormTitle').textContent = 'Thêm chương trình khuyến mãi';
+        $('savePromoBtn').textContent = 'Lưu khuyến mãi';
+        $('cancelPromoEditBtn').style.display = 'none';
+      }
+      function openPromoInForm(it) {
+        if (!it) return;
+        editingPromoId = it.id;
+        $('pmName').value = it.name || '';
+        setSelectedPromoDays(it.days || []);
+        $('pmDate').value = it.date || '';
+        $('pmTime').value = it.time || '';
+        $('promoFormTitle').textContent = 'Sửa chương trình khuyến mãi';
+        $('savePromoBtn').textContent = 'Cập nhật';
+        $('cancelPromoEditBtn').style.display = 'inline-block';
+        $('viewPromo').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      function renderPromoList() {
+        var box = $('promoList'); if (!box) return;
+        if (!promos.length) {
+          box.innerHTML = '<div class="muted-small">Chưa có chương trình khuyến mãi nào sắp diễn ra.</div>';
+          return;
+        }
+        var groups = {};
+        promos.forEach(function (it) {
+          var d = it.date ? String(it.date).trim() : '';
+          var key = /^\d{4}-\d{2}/.test(d) ? d.slice(0, 7) : 'weekly';
+          if (!groups[key]) groups[key] = [];
+          groups[key].push(it);
+        });
+        var keys = Object.keys(groups).sort(function (a, b) {
+          if (a === 'weekly') return 1;
+          if (b === 'weekly') return -1;
+          return a.localeCompare(b);
+        });
+        var html = '';
+        keys.forEach(function (k) {
+          var items = groups[k].slice().sort(function (a, b) {
+            var da = (a.date || '9999-99-99') + ' ' + (a.time || '99:99');
+            var db = (b.date || '9999-99-99') + ' ' + (b.time || '99:99');
+            return da.localeCompare(db);
+          });
+          var title = k === 'weekly'
+            ? 'Lặp hàng tuần (chưa đặt ngày)'
+            : ('Tháng ' + k.split('-')[1] + '/' + k.split('-')[0]);
+          html += '<div class="promo-month-head"><span>' + esc(title) + '</span><span>' + items.length + ' CT</span></div>';
+          html += items.map(function (it) {
+            var daysTxt = (Array.isArray(it.days) && it.days.length) ? it.days.join(', ') : 'Chưa chọn thứ';
+            var dateTxt = it.date ? it.date.split('-').reverse().join('/') : 'Không cố định ngày';
+            var timeTxt = it.time ? it.time : 'Chưa đặt giờ';
+            var isEditing = editingPromoId === it.id;
+            return '<div class="bill-card' + (isEditing ? ' expanded' : '') + '">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong>' + esc(it.name || 'Khuyến mãi') + '</strong><span class="badge">' + esc(timeTxt) + '</span></div>' +
+              '<div class="profit-item-meta">Ngày: ' + esc(dateTxt) + ' · Thứ: ' + esc(daysTxt) + '</div>' +
+              '<div class="row-btns"><button type="button" class="btn" style="padding:6px 10px;font-size:12px;" data-editpm="' + esc(it.id) + '">Sửa</button><button type="button" class="btn btn-danger" data-delpm="' + esc(it.id) + '">Xóa</button></div></div>';
+          }).join('');
+        });
+        box.innerHTML = html;
+      }
+
       document.querySelector('.tabs').addEventListener('click', function (e) { var btn = e.target.closest('.tab-btn'); if (btn) setTab(btn.getAttribute('data-tab')); });
       $('addSubBtn').addEventListener('click', addSub);
       $('subsContainer').addEventListener('click', function (e) { var b = e.target.closest('[data-delsub]'); if (!b) return; draftSubs.splice(Number(b.getAttribute('data-delsub')), 1); if (!draftSubs.length) draftSubs = [makeSub()]; renderSubs(); syncCashback(); });
@@ -1265,13 +1436,15 @@
         customCards.push({ id: id, name: name, color: $('newCardColor').value, rate: rate, cap: cap, onlineOnly: onlineOnly, rateLabel: 'Cashback ' + rate + '%', builtin: false });
         saveCustomCards(); renderCardSelect(id); renderCards(); syncCashback();
       });
-      $('exportJsonBtn').addEventListener('click', function () { $('jsonBox').value = JSON.stringify({ version: 3, bills: state.bills, customCards: customCards, profitItems: profitItems }, null, 2); });
+      $('exportJsonBtn').addEventListener('click', function () { $('jsonBox').value = JSON.stringify({ version: 4, bills: state.bills, customCards: customCards, profitItems: profitItems, promos: promos }, null, 2); });
       $('copyJsonBtn').addEventListener('click', function () { if (!$('jsonBox').value.trim()) $('exportJsonBtn').click(); if (navigator.clipboard) navigator.clipboard.writeText($('jsonBox').value); });
       $('importJsonBtn').addEventListener('click', function () {
         try {
           var p = JSON.parse($('jsonBox').value); if (!Array.isArray(p.bills)) throw new Error('Thiếu bills');
-          state.bills = p.bills; customCards = Array.isArray(p.customCards) ? p.customCards : []; if (Array.isArray(p.profitItems)) { profitItems = p.profitItems; saveProfitItems(); }
-          saveState(); saveCustomCards(); renderCardSelect(); renderLists(); renderCards(); renderProfitList();
+          state.bills = p.bills; customCards = Array.isArray(p.customCards) ? p.customCards : [];
+          if (Array.isArray(p.profitItems)) { profitItems = p.profitItems; saveProfitItems(); }
+          if (Array.isArray(p.promos)) { promos = p.promos; pruneExpiredPromos(); savePromos(); }
+          saveState(); saveCustomCards(); renderCardSelect(); renderLists(); renderCards(); renderProfitList(); renderPromoList();
         } catch (e) { $('jsonStatus').textContent = 'JSON lỗi: ' + e.message; }
       });
       ['pfOrigPrice', 'pfDiscount', 'pfSell'].forEach(function (id) {
@@ -1316,7 +1489,47 @@
         saveProfitItems(); renderProfitList();
       });
 
-      loadState(); loadProfitItems(); renderCardSelect(); renderSubs(); syncCashback(); renderLists(); renderCards(); syncProfitCalc(); renderProfitList();
+      $('resetPromoBtn').addEventListener('click', resetPromoForm);
+      $('cancelPromoEditBtn').addEventListener('click', resetPromoForm);
+      $('savePromoBtn').addEventListener('click', function () {
+        var name = $('pmName').value.trim();
+        var days = getSelectedPromoDays();
+        var date = $('pmDate').value || '';
+        var time = $('pmTime').value || '';
+        if (!name) return alert('Nhập tên chương trình trước.');
+        var today = getTodayKey();
+        if (date && date < today) return alert('Ngày diễn ra đã qua nên không thể lưu.');
+        var item = { id: editingPromoId || ('pm_' + Date.now()), name: name, days: days, date: date, time: time };
+        if (editingPromoId) {
+          var idx = promos.findIndex(function (x) { return x.id === editingPromoId; });
+          if (idx >= 0) promos[idx] = item; else promos.unshift(item);
+        } else {
+          promos.unshift(item);
+        }
+        pruneExpiredPromos();
+        savePromos();
+        renderPromoList();
+        resetPromoForm();
+      });
+      $('promoList').addEventListener('click', function (e) {
+        var editBtn = e.target.closest('[data-editpm]');
+        if (editBtn) {
+          var eid = editBtn.getAttribute('data-editpm');
+          var found = promos.find(function (x) { return x.id === eid; });
+          openPromoInForm(found);
+          renderPromoList();
+          return;
+        }
+        var delBtn = e.target.closest('[data-delpm]'); if (!delBtn) return;
+        var delId = delBtn.getAttribute('data-delpm');
+        promos = promos.filter(function (x) { return x.id !== delId; });
+        if (editingPromoId === delId) resetPromoForm();
+        savePromos();
+        renderPromoList();
+      });
+
+      loadState(); loadProfitItems(); loadPromos(); pruneExpiredPromos();
+      renderCardSelect(); renderSubs(); syncCashback(); renderLists(); renderCards(); syncProfitCalc(); renderProfitList(); renderPromoList();
     })();
   </script>
 </body>
