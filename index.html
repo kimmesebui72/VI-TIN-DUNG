@@ -28,6 +28,8 @@
     .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .panel { background: var(--surface); border: 1px solid #e5e7eb; border-radius: 16px; padding: 14px; margin-bottom: 14px; }
     .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+    .grid-3-row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.7fr) minmax(0, 1.25fr); gap: 8px; align-items: end; }
+    .grid-3-row input, .grid-3-row .calc-box { padding: 10px 8px; font-size: 13px; }
     @media (max-width: 480px) {
       .grid-2.date-grid { grid-template-columns: minmax(0, 1fr); }
     }
@@ -393,14 +395,24 @@
           <div id="pfCommVal" class="calc-box">0 đ</div>
         </div>
 
-        <div class="field">
-          <label for="pfSell">Giá bán (đ)</label>
-          <input id="pfSell" type="text" inputmode="numeric" placeholder="0" />
+        <div class="grid-3-row">
+          <div class="field">
+            <label for="pfSell">Giá bán (đ)</label>
+            <input id="pfSell" type="text" inputmode="numeric" placeholder="0" />
+          </div>
+          <div class="field">
+            <label for="pfSellQty">Số lượng</label>
+            <input id="pfSellQty" type="number" step="1" min="1" value="1" placeholder="1" />
+          </div>
+          <div class="field">
+            <label>Tổng giá bán</label>
+            <div id="pfTotalSellVal" class="calc-box">0 đ</div>
+          </div>
         </div>
 
         <div class="grid-2">
           <div class="field">
-            <label>Lãi/lỗ (Giá bán - Số tiền giao dịch)</label>
+            <label>Lãi/lỗ (Tổng giá bán - Số tiền giao dịch)</label>
             <div id="pfDiffVal" class="calc-box profit-pos">+0 đ</div>
           </div>
           <div class="field">
@@ -1054,11 +1066,14 @@
         var floorPct = Number($('pfFloorPct').value) || 0;
         var shopPct = Number($('pfShopPct').value) || 0;
         var sell = parseNum($('pfSell').value);
+        var sellQtyRaw = Number($('pfSellQty').value);
+        var sellQty = sellQtyRaw > 0 ? Math.floor(sellQtyRaw) : 1;
+        var totalSell = sell * sellQty;
         var baseForComm = amount > 0 ? amount : 0;
         var floorVal = floorPct > 0 ? Math.min(Math.round(baseForComm * (floorPct / 100)), 40000) : 0;
         var shopVal = shopPct > 0 ? Math.round(baseForComm * (shopPct / 100)) : 0;
         var commTotal = Math.round((floorVal + shopVal) * 0.71);
-        var diff = sell - amount;
+        var diff = totalSell - amount;
         var total = commTotal + diff;
         return {
           name: $('pfName').value.trim(),
@@ -1076,6 +1091,8 @@
           shopVal: shopVal,
           commTotal: commTotal,
           sell: sell,
+          sellQty: sellQty,
+          totalSell: totalSell,
           diff: diff,
           total: total
         };
@@ -1089,6 +1106,7 @@
         $('pfFloorVal').textContent = fmtVND(d.floorVal);
         $('pfShopVal').textContent = fmtVND(d.shopVal);
         $('pfCommVal').textContent = fmtVND(d.commTotal);
+        $('pfTotalSellVal').textContent = fmtVND(d.totalSell);
         $('pfDiffVal').className = 'calc-box ' + (d.diff >= 0 ? 'profit-pos' : 'profit-neg');
         $('pfDiffVal').textContent = (d.diff >= 0 ? '+' : '') + fmtVND(d.diff);
         $('pfTotalVal').className = 'calc-box ' + (d.total >= 0 ? 'profit-pos' : 'profit-neg');
@@ -1105,6 +1123,7 @@
         $('pfFloorPct').value = '';
         $('pfShopPct').value = '';
         $('pfSell').value = '';
+        $('pfSellQty').value = '1';
         $('profitFormTitle').textContent = 'Thêm tính lãi/lỗ';
         $('addProfitBtn').textContent = 'Thêm';
         $('cancelProfitEditBtn').style.display = 'none';
@@ -1115,6 +1134,7 @@
         editingProfitId = it.id;
         var origVal = it.origPrice !== undefined ? parseNum(it.origPrice) : parseNum(it.amount);
         var qtyVal = it.qty !== undefined && Number(it.qty) > 0 ? Math.floor(Number(it.qty)) : 1;
+        var sellQtyVal = it.sellQty !== undefined && Number(it.sellQty) > 0 ? Math.floor(Number(it.sellQty)) : 1;
         var dType = it.discountType || (it.discountPct ? 'percent' : 'amount');
         var discAmt = it.discountAmtInput !== undefined ? parseNum(it.discountAmtInput) : parseNum(it.discount);
         var floorPctVal = it.floorPct !== undefined ? it.floorPct : (it.fbChk ? 7.5 : '');
@@ -1128,6 +1148,7 @@
         $('pfFloorPct').value = (floorPctVal !== '' && floorPctVal !== null && floorPctVal !== undefined) ? floorPctVal : '';
         $('pfShopPct').value = (it.shopPct !== undefined && it.shopPct !== null && it.shopPct !== '') ? it.shopPct : '';
         $('pfSell').value = parseNum(it.sell) ? fmtDots(parseNum(it.sell)) : '';
+        $('pfSellQty').value = String(sellQtyVal);
         $('profitFormTitle').textContent = 'Sửa tính lãi/lỗ';
         $('addProfitBtn').textContent = 'Cập nhật';
         $('cancelProfitEditBtn').style.display = 'inline-block';
@@ -1139,6 +1160,8 @@
         box.innerHTML = profitItems.map(function (it) {
           var amt = Number(it.amount) || 0;
           var qty = Number(it.qty) > 0 ? Math.floor(Number(it.qty)) : 1;
+          var sellQty = Number(it.sellQty) > 0 ? Math.floor(Number(it.sellQty)) : 1;
+          var totalSell = it.totalSell !== undefined ? Number(it.totalSell) : (parseNum(it.sell) * sellQty);
           var diff = Number(it.diff) || 0;
           var total = Number(it.total) || 0;
           var comm = it.commTotal !== undefined ? Number(it.commTotal) : Math.round(((Number(it.floorVal) || 0) + (Number(it.fbVal) || 0) + (Number(it.shopVal) || 0)) * 0.71);
@@ -1146,7 +1169,7 @@
           var isEditing = editingProfitId === it.id;
           return '<div class="bill-card' + (isEditing ? ' expanded' : '') + '">' +
             '<div style="display:flex;justify-content:space-between;gap:8px;"><strong>' + esc(it.name || 'SP') + '</strong><span class="' + (total >= 0 ? 'profit-pos' : 'profit-neg') + '">' + (total >= 0 ? '+' : '') + fmtVND(total) + '</span></div>' +
-            '<div class="profit-item-meta">SL: ' + qty + ' · GD: ' + fmtVND(amt) + ' · Bán: ' + fmtVND(it.sell) + ' · HH: ' + fmtVND(comm) + '</div>' +
+            '<div class="profit-item-meta">SL mua: ' + qty + ' · GD: ' + fmtVND(amt) + ' · Bán: ' + fmtVND(totalSell) + ' (SL ' + sellQty + ') · HH: ' + fmtVND(comm) + '</div>' +
             '<div class="row-btns"><button type="button" class="btn" style="padding:6px 10px;font-size:12px;" data-editpf="' + esc(it.id) + '">Sửa</button><button type="button" class="btn btn-danger" data-delpf="' + esc(it.id) + '">Xóa</button></div></div>';
         }).join('') || '<div class="muted-small">Chưa có sản phẩm nào.</div>';
         $('pfSumAmount').textContent = fmtVND(sumAmt);
@@ -1234,7 +1257,7 @@
           syncProfitCalc();
         });
       });
-      ['pfName', 'pfQty', 'pfDiscountPct', 'pfFloorPct', 'pfShopPct'].forEach(function (id) {
+      ['pfName', 'pfQty', 'pfSellQty', 'pfDiscountPct', 'pfFloorPct', 'pfShopPct'].forEach(function (id) {
         $(id).addEventListener('input', syncProfitCalc);
       });
       ['pfDiscTypePct', 'pfDiscTypeAmt'].forEach(function (id) {
