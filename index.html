@@ -92,7 +92,9 @@
     .stat-label { font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 4px; }
     .stat-val { font-size: 18px; font-weight: 800; color: var(--text); }
     .chk-row { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #374151; margin-bottom: 4px; }
-    .chk-row input[type="checkbox"] { width: auto; min-width: 16px; height: 16px; margin: 0; flex: 0 0 auto; }
+    .chk-row input[type="checkbox"], .chk-row input[type="radio"] { width: auto; min-width: 16px; height: 16px; margin: 0; flex: 0 0 auto; }
+    .radio-group { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 4px 0 8px; }
+    .discount-box { border: 1px dashed var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 11px; background: #fafafa; }
     .calc-box { padding: 10px 12px; border-radius: 10px; background: #f3f4f6; border: 1px solid #e5e7eb; font-weight: 700; min-height: 40px; display: flex; align-items: center; }
     .summary-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
     @media (max-width: 480px) { .summary-3 { grid-template-columns: minmax(0, 1fr); } }
@@ -315,13 +317,35 @@
           <input id="pfName" type="text" placeholder="VD: Grow 180ml" />
         </div>
 
-        <div class="grid-2">
-          <div class="field">
-            <label for="pfOrigPrice">Giá gốc (đ)</label>
-            <input id="pfOrigPrice" type="text" inputmode="numeric" placeholder="0" />
+        <div class="field">
+          <label for="pfOrigPrice">Giá gốc (đ)</label>
+          <input id="pfOrigPrice" type="text" inputmode="numeric" placeholder="0" />
+        </div>
+
+        <div class="discount-box">
+          <label style="margin-bottom: 2px;">Mã giảm giá</label>
+          <div class="radio-group">
+            <label class="chk-row" style="margin-bottom:0; cursor:pointer;">
+              <input id="pfDiscTypePct" type="radio" name="pfDiscType" value="percent" checked />Giảm theo %
+            </label>
+            <label class="chk-row" style="margin-bottom:0; cursor:pointer;">
+              <input id="pfDiscTypeAmt" type="radio" name="pfDiscType" value="amount" />Giảm theo số tiền
+            </label>
           </div>
-          <div class="field">
-            <label for="pfDiscount">Mã giảm giá (đ)</label>
+
+          <div id="pfDiscPctWrap" class="grid-2">
+            <div class="field" style="margin-bottom:0;">
+              <label for="pfDiscountPct">Giảm theo %</label>
+              <input id="pfDiscountPct" type="number" step="0.1" min="0" max="100" placeholder="VD: 30" />
+            </div>
+            <div class="field" style="margin-bottom:0;">
+              <label>Số tiền được trừ (giá gốc × %)</label>
+              <div id="pfDiscDeductVal" class="calc-box">0 đ</div>
+            </div>
+          </div>
+
+          <div id="pfDiscAmtWrap" class="field" style="display:none; margin-bottom:0;">
+            <label for="pfDiscount">Số tiền giảm (đ)</label>
             <input id="pfDiscount" type="text" inputmode="numeric" placeholder="0" />
           </div>
         </div>
@@ -354,7 +378,7 @@
         </div>
 
         <div class="field">
-          <label>Tổng hoa hồng nhận được (Sàn + Shop)</label>
+          <label>Tổng hoa hồng nhận được ((Sàn + Shop) × 71%)</label>
           <div id="pfCommVal" class="calc-box">0 đ</div>
         </div>
 
@@ -996,9 +1020,22 @@
 
       function loadProfitItems() { try { var raw = safeGet(PROFIT_KEY); if (raw) { var p = JSON.parse(raw); if (Array.isArray(p)) profitItems = p; } } catch (e) {} }
       function saveProfitItems() { safeSet(PROFIT_KEY, JSON.stringify(profitItems)); }
+      function getDiscType() {
+        return ($('pfDiscTypeAmt') && $('pfDiscTypeAmt').checked) ? 'amount' : 'percent';
+      }
+      function toggleDiscTypeUI() {
+        var isPct = getDiscType() === 'percent';
+        $('pfDiscPctWrap').style.display = isPct ? 'grid' : 'none';
+        $('pfDiscAmtWrap').style.display = isPct ? 'none' : 'block';
+      }
       function computeProfitDraft() {
         var origPrice = parseNum($('pfOrigPrice').value);
-        var discount = parseNum($('pfDiscount').value);
+        var discountType = getDiscType();
+        var discountPct = Number($('pfDiscountPct').value) || 0;
+        var discountAmtInput = parseNum($('pfDiscount').value);
+        var discount = discountType === 'percent'
+          ? Math.round(origPrice * (discountPct / 100))
+          : discountAmtInput;
         var amount = origPrice - discount;
         var floorPct = Number($('pfFloorPct').value) || 0;
         var shopPct = Number($('pfShopPct').value) || 0;
@@ -1006,12 +1043,15 @@
         var baseForComm = amount > 0 ? amount : 0;
         var floorVal = floorPct > 0 ? Math.min(Math.round(baseForComm * (floorPct / 100)), 40000) : 0;
         var shopVal = shopPct > 0 ? Math.round(baseForComm * (shopPct / 100)) : 0;
-        var commTotal = floorVal + shopVal;
+        var commTotal = Math.round((floorVal + shopVal) * 0.71);
         var diff = sell - amount;
         var total = commTotal + diff;
         return {
           name: $('pfName').value.trim(),
           origPrice: origPrice,
+          discountType: discountType,
+          discountPct: discountPct,
+          discountAmtInput: discountAmtInput,
           discount: discount,
           amount: amount,
           floorPct: floorPct,
@@ -1025,7 +1065,9 @@
         };
       }
       function syncProfitCalc() {
+        toggleDiscTypeUI();
         var d = computeProfitDraft();
+        $('pfDiscDeductVal').textContent = fmtVND(d.discount);
         $('pfAmountVal').textContent = fmtVND(d.amount);
         $('pfFloorVal').textContent = fmtVND(d.floorVal);
         $('pfShopVal').textContent = fmtVND(d.shopVal);
@@ -1039,6 +1081,8 @@
         editingProfitId = null;
         $('pfName').value = '';
         $('pfOrigPrice').value = '';
+        $('pfDiscTypePct').checked = true;
+        $('pfDiscountPct').value = '';
         $('pfDiscount').value = '';
         $('pfFloorPct').value = '';
         $('pfShopPct').value = '';
@@ -1052,11 +1096,15 @@
         if (!it) return;
         editingProfitId = it.id;
         var origVal = it.origPrice !== undefined ? parseNum(it.origPrice) : parseNum(it.amount);
-        var discVal = it.discount !== undefined ? parseNum(it.discount) : 0;
+        var dType = it.discountType || (it.discountPct ? 'percent' : 'amount');
+        var discAmt = it.discountAmtInput !== undefined ? parseNum(it.discountAmtInput) : parseNum(it.discount);
         var floorPctVal = it.floorPct !== undefined ? it.floorPct : (it.fbChk ? 7.5 : '');
         $('pfName').value = it.name || '';
         $('pfOrigPrice').value = origVal ? fmtDots(origVal) : '';
-        $('pfDiscount').value = discVal ? fmtDots(discVal) : '';
+        $('pfDiscTypePct').checked = dType === 'percent';
+        $('pfDiscTypeAmt').checked = dType === 'amount';
+        $('pfDiscountPct').value = it.discountPct ? it.discountPct : '';
+        $('pfDiscount').value = discAmt ? fmtDots(discAmt) : '';
         $('pfFloorPct').value = (floorPctVal !== '' && floorPctVal !== null && floorPctVal !== undefined) ? floorPctVal : '';
         $('pfShopPct').value = (it.shopPct !== undefined && it.shopPct !== null && it.shopPct !== '') ? it.shopPct : '';
         $('pfSell').value = parseNum(it.sell) ? fmtDots(parseNum(it.sell)) : '';
@@ -1072,7 +1120,7 @@
           var amt = Number(it.amount) || 0;
           var diff = Number(it.diff) || 0;
           var total = Number(it.total) || 0;
-          var comm = it.commTotal !== undefined ? Number(it.commTotal) : ((Number(it.floorVal) || 0) + (Number(it.fbVal) || 0) + (Number(it.shopVal) || 0));
+          var comm = it.commTotal !== undefined ? Number(it.commTotal) : Math.round(((Number(it.floorVal) || 0) + (Number(it.fbVal) || 0) + (Number(it.shopVal) || 0)) * 0.71);
           sumAmt += amt; sumDiff += diff; sumTotal += total;
           var isEditing = editingProfitId === it.id;
           return '<div class="bill-card' + (isEditing ? ' expanded' : '') + '">' +
@@ -1165,8 +1213,11 @@
           syncProfitCalc();
         });
       });
-      ['pfName', 'pfFloorPct', 'pfShopPct'].forEach(function (id) {
+      ['pfName', 'pfDiscountPct', 'pfFloorPct', 'pfShopPct'].forEach(function (id) {
         $(id).addEventListener('input', syncProfitCalc);
+      });
+      ['pfDiscTypePct', 'pfDiscTypeAmt'].forEach(function (id) {
+        $(id).addEventListener('change', syncProfitCalc);
       });
       $('resetProfitBtn').addEventListener('click', resetProfitForm);
       $('cancelProfitEditBtn').addEventListener('click', resetProfitForm);
