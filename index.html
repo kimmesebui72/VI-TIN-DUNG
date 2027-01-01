@@ -940,6 +940,7 @@
             return;
           }
           if (containerId === 'pendingList') {
+            if (e.target.closest('[data-qfbill]')) return;
             var cardEl = e.target.closest('[data-togglepending]');
             if (cardEl) {
               var tid = cardEl.getAttribute('data-togglepending');
