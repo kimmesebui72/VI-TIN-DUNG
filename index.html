@@ -322,6 +322,17 @@
           <input id="pfOrigPrice" type="text" inputmode="numeric" placeholder="0" />
         </div>
 
+        <div class="grid-2">
+          <div class="field">
+            <label for="pfQty">Số lượng</label>
+            <input id="pfQty" type="number" step="1" min="1" value="1" placeholder="1" />
+          </div>
+          <div class="field">
+            <label>Tổng giá gốc (Giá gốc × Số lượng)</label>
+            <div id="pfTotalOrigVal" class="calc-box">0 đ</div>
+          </div>
+        </div>
+
         <div class="discount-box">
           <label style="margin-bottom: 2px;">Mã giảm giá</label>
           <div class="radio-group">
@@ -339,7 +350,7 @@
               <input id="pfDiscountPct" type="number" step="0.1" min="0" max="100" placeholder="VD: 30" />
             </div>
             <div class="field" style="margin-bottom:0;">
-              <label>Số tiền được trừ (giá gốc × %)</label>
+              <label>Số tiền được trừ (tổng giá gốc × %)</label>
               <div id="pfDiscDeductVal" class="calc-box">0 đ</div>
             </div>
           </div>
@@ -351,7 +362,7 @@
         </div>
 
         <div class="field">
-          <label>Số tiền giao dịch (Giá gốc - Mã giảm giá)</label>
+          <label>Số tiền giao dịch (Tổng giá gốc - Mã giảm giá)</label>
           <div id="pfAmountVal" class="calc-box">0 đ</div>
         </div>
 
@@ -1030,13 +1041,16 @@
       }
       function computeProfitDraft() {
         var origPrice = parseNum($('pfOrigPrice').value);
+        var qtyRaw = Number($('pfQty').value);
+        var qty = qtyRaw > 0 ? Math.floor(qtyRaw) : 1;
+        var totalOrigPrice = origPrice * qty;
         var discountType = getDiscType();
         var discountPct = Number($('pfDiscountPct').value) || 0;
         var discountAmtInput = parseNum($('pfDiscount').value);
         var discount = discountType === 'percent'
-          ? Math.round(origPrice * (discountPct / 100))
+          ? Math.round(totalOrigPrice * (discountPct / 100))
           : discountAmtInput;
-        var amount = origPrice - discount;
+        var amount = totalOrigPrice - discount;
         var floorPct = Number($('pfFloorPct').value) || 0;
         var shopPct = Number($('pfShopPct').value) || 0;
         var sell = parseNum($('pfSell').value);
@@ -1049,6 +1063,8 @@
         return {
           name: $('pfName').value.trim(),
           origPrice: origPrice,
+          qty: qty,
+          totalOrigPrice: totalOrigPrice,
           discountType: discountType,
           discountPct: discountPct,
           discountAmtInput: discountAmtInput,
@@ -1067,6 +1083,7 @@
       function syncProfitCalc() {
         toggleDiscTypeUI();
         var d = computeProfitDraft();
+        $('pfTotalOrigVal').textContent = fmtVND(d.totalOrigPrice);
         $('pfDiscDeductVal').textContent = fmtVND(d.discount);
         $('pfAmountVal').textContent = fmtVND(d.amount);
         $('pfFloorVal').textContent = fmtVND(d.floorVal);
@@ -1081,6 +1098,7 @@
         editingProfitId = null;
         $('pfName').value = '';
         $('pfOrigPrice').value = '';
+        $('pfQty').value = '1';
         $('pfDiscTypePct').checked = true;
         $('pfDiscountPct').value = '';
         $('pfDiscount').value = '';
@@ -1096,11 +1114,13 @@
         if (!it) return;
         editingProfitId = it.id;
         var origVal = it.origPrice !== undefined ? parseNum(it.origPrice) : parseNum(it.amount);
+        var qtyVal = it.qty !== undefined && Number(it.qty) > 0 ? Math.floor(Number(it.qty)) : 1;
         var dType = it.discountType || (it.discountPct ? 'percent' : 'amount');
         var discAmt = it.discountAmtInput !== undefined ? parseNum(it.discountAmtInput) : parseNum(it.discount);
         var floorPctVal = it.floorPct !== undefined ? it.floorPct : (it.fbChk ? 7.5 : '');
         $('pfName').value = it.name || '';
         $('pfOrigPrice').value = origVal ? fmtDots(origVal) : '';
+        $('pfQty').value = String(qtyVal);
         $('pfDiscTypePct').checked = dType === 'percent';
         $('pfDiscTypeAmt').checked = dType === 'amount';
         $('pfDiscountPct').value = it.discountPct ? it.discountPct : '';
@@ -1118,6 +1138,7 @@
         var box = $('profitList'), sumAmt = 0, sumDiff = 0, sumTotal = 0; if (!box) return;
         box.innerHTML = profitItems.map(function (it) {
           var amt = Number(it.amount) || 0;
+          var qty = Number(it.qty) > 0 ? Math.floor(Number(it.qty)) : 1;
           var diff = Number(it.diff) || 0;
           var total = Number(it.total) || 0;
           var comm = it.commTotal !== undefined ? Number(it.commTotal) : Math.round(((Number(it.floorVal) || 0) + (Number(it.fbVal) || 0) + (Number(it.shopVal) || 0)) * 0.71);
@@ -1125,7 +1146,7 @@
           var isEditing = editingProfitId === it.id;
           return '<div class="bill-card' + (isEditing ? ' expanded' : '') + '">' +
             '<div style="display:flex;justify-content:space-between;gap:8px;"><strong>' + esc(it.name || 'SP') + '</strong><span class="' + (total >= 0 ? 'profit-pos' : 'profit-neg') + '">' + (total >= 0 ? '+' : '') + fmtVND(total) + '</span></div>' +
-            '<div class="profit-item-meta">GD: ' + fmtVND(amt) + ' · Bán: ' + fmtVND(it.sell) + ' · HH: ' + fmtVND(comm) + '</div>' +
+            '<div class="profit-item-meta">SL: ' + qty + ' · GD: ' + fmtVND(amt) + ' · Bán: ' + fmtVND(it.sell) + ' · HH: ' + fmtVND(comm) + '</div>' +
             '<div class="row-btns"><button type="button" class="btn" style="padding:6px 10px;font-size:12px;" data-editpf="' + esc(it.id) + '">Sửa</button><button type="button" class="btn btn-danger" data-delpf="' + esc(it.id) + '">Xóa</button></div></div>';
         }).join('') || '<div class="muted-small">Chưa có sản phẩm nào.</div>';
         $('pfSumAmount').textContent = fmtVND(sumAmt);
@@ -1213,7 +1234,7 @@
           syncProfitCalc();
         });
       });
-      ['pfName', 'pfDiscountPct', 'pfFloorPct', 'pfShopPct'].forEach(function (id) {
+      ['pfName', 'pfQty', 'pfDiscountPct', 'pfFloorPct', 'pfShopPct'].forEach(function (id) {
         $(id).addEventListener('input', syncProfitCalc);
       });
       ['pfDiscTypePct', 'pfDiscTypeAmt'].forEach(function (id) {
