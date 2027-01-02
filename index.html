@@ -24,7 +24,7 @@
     h1 { margin: 0 0 4px; font-size: 24px; }
     .sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
     .tabs { display: flex; gap: 6px; margin-bottom: 14px; position: relative; z-index: 50; flex-wrap: wrap; }
-    .tab-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 9px 12px; font-size: 13px; font-weight: 700; cursor: pointer; touch-action: manipulation; white-space: nowrap; }
+    .tab-btn { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 10px; padding: 9px 11px; font-size: 13px; font-weight: 700; cursor: pointer; touch-action: manipulation; white-space: nowrap; }
     .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .panel { background: var(--surface); border: 1px solid #e5e7eb; border-radius: 16px; padding: 14px; margin-bottom: 14px; }
     .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
@@ -130,6 +130,12 @@
     .promo-cal-day.selected .promo-cal-dot { color: #fde68a; }
     .promo-month-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #f3f4f6; border-radius: 10px; font-weight: 800; font-size: 13px; margin: 10px 0 8px; }
     .promo-month-head:first-child { margin-top: 0; }
+    .sales-day-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 12px; margin: 10px 0 8px; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+    .sales-day-head:first-child { margin-top: 0; }
+    .sales-day-head.open { border-color: var(--primary); background: #eef0f4; }
+    .sales-day-title { font-weight: 800; font-size: 13px; color: var(--text); }
+    .sales-day-meta { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .sales-day-body { margin-bottom: 8px; }
   </style>
 </head>
 <body>
@@ -139,6 +145,7 @@
     <div class="tabs" role="tablist">
       <button id="tabTxBtn" class="tab-btn active" type="button" data-tab="tx">GIAO DỊCH</button>
       <button id="tabCardsBtn" class="tab-btn" type="button" data-tab="cards">Thẻ</button>
+      <button id="tabSalesBtn" class="tab-btn" type="button" data-tab="sales">Bán Hàng</button>
       <button id="tabProfitBtn" class="tab-btn" type="button" data-tab="profit">Tính lãi/lỗ</button>
       <button id="tabPromoBtn" class="tab-btn" type="button" data-tab="promo">Khuyến mãi</button>
     </div>
@@ -331,6 +338,37 @@
           <label><input id="newCardOnlineOnly" type="checkbox" style="width:auto;margin-right:6px;" />Chỉ áp dụng % cho Shopee, Lazada, Tiktok (kênh khác 0%)</label>
         </div>
         <button id="addCardBtn" class="btn btn-primary" type="button">Thêm thẻ</button>
+      </div>
+    </div>
+
+    <div id="viewSales" style="display:none;">
+      <div class="panel" style="margin-bottom: 12px;">
+        <div class="field" style="margin-bottom: 0;">
+          <label for="salesMonthFilter">Tổng hợp theo tháng (theo ngày bút toán / GD)</label>
+          <select id="salesMonthFilter">
+            <option value="all">Tất cả các tháng</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="summary-3">
+        <div class="stat-card">
+          <div class="stat-label">Tổng GD bán hàng</div>
+          <div id="salesSumAmt" class="stat-val" style="font-size:15px;">0 đ</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Tổng giá bán</div>
+          <div id="salesSumCost" class="stat-val" style="font-size:15px;">0 đ</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Tổng lãi/lỗ (gồm xu)</div>
+          <div id="salesSumProfit" class="stat-val profit-pos" style="font-size:15px;">+0 đ</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 id="salesListTitle" style="margin:0 0 10px;">Tổng hợp theo ngày</h3>
+        <div id="salesList"></div>
       </div>
     </div>
 
@@ -567,6 +605,8 @@
       var expandedCards = {};
       var expandedPendingBills = {};
       var expandedPendingDays = {};
+      var expandedSalesDays = {};
+      var salesMonthInitialized = false;
       var cardRanges = {};
       var memoryStore = {};
       var monthFilterInitialized = false;
@@ -642,17 +682,21 @@
 
       function setTab(tab) {
         var isCards = tab === 'cards';
+        var isSales = tab === 'sales';
         var isProfit = tab === 'profit';
         var isPromo = tab === 'promo';
-        $('tabTxBtn').className = 'tab-btn' + (!isCards && !isProfit && !isPromo ? ' active' : '');
+        $('tabTxBtn').className = 'tab-btn' + (!isCards && !isSales && !isProfit && !isPromo ? ' active' : '');
         $('tabCardsBtn').className = 'tab-btn' + (isCards ? ' active' : '');
+        $('tabSalesBtn').className = 'tab-btn' + (isSales ? ' active' : '');
         $('tabProfitBtn').className = 'tab-btn' + (isProfit ? ' active' : '');
         $('tabPromoBtn').className = 'tab-btn' + (isPromo ? ' active' : '');
-        $('viewTx').style.display = (!isCards && !isProfit && !isPromo) ? 'block' : 'none';
+        $('viewTx').style.display = (!isCards && !isSales && !isProfit && !isPromo) ? 'block' : 'none';
         $('viewCards').style.display = isCards ? 'block' : 'none';
+        $('viewSales').style.display = isSales ? 'block' : 'none';
         $('viewProfit').style.display = isProfit ? 'block' : 'none';
         $('viewPromo').style.display = isPromo ? 'block' : 'none';
         if (isCards) renderCards();
+        if (isSales) renderSalesTab();
         if (isProfit) { syncProfitCalc(); renderProfitList(); }
         if (isPromo) { pruneExpiredPromos(); renderPromoCalendar(); renderPromoList(); }
       }
@@ -1052,6 +1096,7 @@
           saveState();
           renderLists();
           renderCards();
+          renderSalesTab();
         });
       }
 
@@ -1151,6 +1196,142 @@
         renderCardSearch(filteredBills);
       }
 
+      /* ===== TAB BÁN HÀNG (TỔNG HỢP THEO THÁNG -> THEO NGÀY) ===== */
+      function collectSaleEntries() {
+        var allCardsMap = {};
+        getAllCards().forEach(function (c) { allCardsMap[c.id] = c.name; });
+        var entries = [];
+        state.bills.forEach(function (bill) {
+          var subs = Array.isArray(bill.subs) ? bill.subs : [];
+          subs.forEach(function (s, idx) {
+            if (!s || !s.isSale || s.isReturn) return;
+            var dateStr = (bill.postDate && /^\d{4}-\d{2}-\d{2}$/.test(String(bill.postDate).trim()))
+              ? String(bill.postDate).trim()
+              : ((bill.txDate && /^\d{4}-\d{2}-\d{2}$/.test(String(bill.txDate).trim())) ? String(bill.txDate).trim() : 'no_date');
+            var monthKey = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(0, 7) : 'no_month';
+            var amt = parseNum(s.amount);
+            var cost = parseNum(s.cost);
+            var coin = getSubCoinVal(s);
+            var profit = cost - amt + coin;
+            entries.push({
+              billId: bill.id,
+              billTitle: getBillDisplayTitle(bill),
+              cardName: allCardsMap[bill.cardId] || 'Chưa chọn thẻ',
+              channel: bill.channel || '-',
+              txDate: bill.txDate || '-',
+              postDate: bill.postDate || '-',
+              dayKey: dateStr,
+              monthKey: monthKey,
+              subTitle: s.title || ('Đơn con #' + (idx + 1)),
+              code: s.code || '',
+              amount: amt,
+              cost: cost,
+              coin: coin,
+              profit: profit
+            });
+          });
+        });
+        return entries;
+      }
+
+      function renderSalesTab() {
+        var sel = $('salesMonthFilter');
+        var listBox = $('salesList');
+        var titleEl = $('salesListTitle');
+        if (!sel || !listBox) return;
+
+        var entries = collectSaleEntries();
+        var currentMonth = getCurrentMonthKey();
+        var prev = salesMonthInitialized ? (sel.value || 'all') : currentMonth;
+        var monthsMap = {};
+        entries.forEach(function (e) { if (e.monthKey !== 'no_month') monthsMap[e.monthKey] = true; });
+        if (!salesMonthInitialized && currentMonth) monthsMap[currentMonth] = true;
+        var months = Object.keys(monthsMap).sort().reverse();
+
+        sel.innerHTML = '<option value="all">Tất cả các tháng</option>';
+        months.forEach(function (m) {
+          var p = m.split('-');
+          var opt = document.createElement('option');
+          opt.value = m;
+          opt.textContent = 'Tháng ' + p[1] + '/' + p[0] + (m === currentMonth ? ' (hiện tại)' : '');
+          sel.appendChild(opt);
+        });
+        if (!salesMonthInitialized) {
+          sel.value = months.indexOf(currentMonth) !== -1 ? currentMonth : (months[0] || 'all');
+          salesMonthInitialized = true;
+        } else {
+          sel.value = (prev === 'all' || months.indexOf(prev) !== -1 || prev === 'no_month') ? prev : 'all';
+        }
+        var chosenMonth = sel.value;
+
+        var filtered = entries.filter(function (e) {
+          return chosenMonth === 'all' || e.monthKey === chosenMonth;
+        });
+
+        var sumAmt = 0, sumCost = 0, sumProfit = 0;
+        var dayGroups = {};
+        filtered.forEach(function (e) {
+          sumAmt += e.amount;
+          sumCost += e.cost;
+          sumProfit += e.profit;
+          if (!dayGroups[e.dayKey]) dayGroups[e.dayKey] = [];
+          dayGroups[e.dayKey].push(e);
+        });
+
+        $('salesSumAmt').textContent = fmtVND(sumAmt);
+        $('salesSumCost').textContent = fmtVND(sumCost);
+        $('salesSumProfit').className = 'stat-val ' + (sumProfit >= 0 ? 'profit-pos' : 'profit-neg');
+        $('salesSumProfit').textContent = (sumProfit >= 0 ? '+' : '') + fmtVND(sumProfit);
+
+        if (titleEl) {
+          if (chosenMonth === 'all') titleEl.textContent = 'Tổng hợp theo ngày (Tất cả các tháng)';
+          else if (chosenMonth === 'no_month') titleEl.textContent = 'Tổng hợp theo ngày (Chưa có ngày)';
+          else {
+            var mp = chosenMonth.split('-');
+            titleEl.textContent = 'Tổng hợp theo ngày — Tháng ' + mp[1] + '/' + mp[0];
+          }
+        }
+
+        var dayKeys = Object.keys(dayGroups).sort(function (a, b) {
+          if (a === 'no_date') return 1;
+          if (b === 'no_date') return -1;
+          return b.localeCompare(a);
+        });
+
+        if (!dayKeys.length) {
+          listBox.innerHTML = '<div class="muted-small">Chưa có giao dịch nào được tick Bán hàng trong tháng này.</div>';
+          return;
+        }
+
+        var html = '';
+        dayKeys.forEach(function (dk) {
+          var items = dayGroups[dk];
+          var isOpen = expandedSalesDays[dk] !== undefined ? Boolean(expandedSalesDays[dk]) : true;
+          var dAmt = 0, dCost = 0, dCoin = 0, dProfit = 0;
+          var cardsHtml = items.map(function (it) {
+            dAmt += it.amount; dCost += it.cost; dCoin += it.coin; dProfit += it.profit;
+            var pCls = it.profit >= 0 ? 'profit-pos' : 'profit-neg';
+            return '<div class="bill-card" style="margin-bottom:8px;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+                '<strong>' + (it.code ? esc(it.code) + ' · ' : '') + esc(it.subTitle) + '</strong>' +
+                '<span class="' + pCls + '">' + (it.profit >= 0 ? '+' : '') + fmtVND(it.profit) + '</span>' +
+              '</div>' +
+              '<div class="profit-item-meta">' + esc(it.cardName) + ' · ' + esc(it.channel) + ' · Bill: ' + esc(it.billTitle) + ' · GD: ' + fmtVND(it.amount) + ' · Bán: ' + fmtVND(it.cost) + (it.coin > 0 ? (' · Xu: +' + fmtVND(it.coin)) : '') + '</div>' +
+              '<div class="row-btns" style="margin-top:6px;"><button type="button" class="btn" style="padding:5px 10px;font-size:12px;" data-jumpbill="' + esc(it.billId) + '">Sửa bill</button></div>' +
+            '</div>';
+          }).join('');
+          var dayLabel = dk === 'no_date' ? 'Chưa có ngày' : ('Ngày ' + dk.split('-').reverse().join('/'));
+          var pClsDay = dProfit >= 0 ? 'profit-pos' : 'profit-neg';
+          html +=
+            '<div class="sales-day-head' + (isOpen ? ' open' : '') + '" data-togglesalesday="' + esc(dk) + '">' +
+              '<span class="sales-day-title">' + esc(dayLabel) + ' (' + items.length + ' đơn) ' + (isOpen ? '▲' : '▼') + '</span>' +
+              '<span class="sales-day-meta">GD: ' + fmtVND(dAmt) + ' · Bán: ' + fmtVND(dCost) + (dCoin > 0 ? (' · Xu: +' + fmtVND(dCoin)) : '') + ' · <span class="' + pClsDay + '">' + (dProfit >= 0 ? '+' : '') + fmtVND(dProfit) + '</span></span>' +
+            '</div>' +
+            (isOpen ? ('<div class="sales-day-body">' + cardsHtml + '</div>') : '');
+        });
+        listBox.innerHTML = html;
+      }
+
       function renderCardSearch(filteredBills) {
         var box = $('cardSearchResults'), inp = $('cardSearchInput'); if (!box || !inp) return;
         var q = String(inp.value || '').trim().toLowerCase(); if (!q) { box.innerHTML = ''; return; }
@@ -1231,7 +1412,7 @@
             e.stopPropagation();
             var rmId = rmBtn.getAttribute('data-rm');
             delete expandedPendingBills[rmId];
-            state.bills = state.bills.filter(function (x) { return x.id !== rmId; }); saveState(); renderLists(); renderCards();
+            state.bills = state.bills.filter(function (x) { return x.id !== rmId; }); saveState(); renderLists(); renderCards(); renderSalesTab();
             return;
           }
           if (containerId === 'pendingList') {
@@ -1445,7 +1626,7 @@
         var today = getTodayKey();
         var firstDay = new Date(promoCalYear, promoCalMonth, 1);
         var daysInMonth = new Date(promoCalYear, promoCalMonth + 1, 0).getDate();
-        var startOffset = (firstDay.getDay() + 6) % 7; // T2 = 0 ... CN = 6
+        var startOffset = (firstDay.getDay() + 6) % 7;
         title.textContent = 'Tháng ' + pad2(promoCalMonth + 1) + '/' + promoCalYear;
 
         var existingByDate = {};
@@ -1614,7 +1795,7 @@
         var idx = state.bills.findIndex(function (x) { return x.id === bill.id; });
         if (idx >= 0) state.bills[idx] = bill; else state.bills.unshift(bill);
         delete expandedPendingBills[bill.id];
-        saveState(); resetForm(); renderLists(); renderCards();
+        saveState(); resetForm(); renderLists(); renderCards(); renderSalesTab();
       });
       $('cardsStack').addEventListener('change', function (e) {
         var f = e.target.closest('[data-rangefrom]'), t = e.target.closest('[data-rangeto]');
@@ -1635,6 +1816,18 @@
       $('totalSpendCard').addEventListener('click', function () { window.__spendDetailOpen = !window.__spendDetailOpen; renderCards(); });
       $('closeSpendDetailBtn').addEventListener('click', function () { window.__spendDetailOpen = false; renderCards(); });
       $('spendDetailList').addEventListener('click', handleJumpBill);
+      $('salesMonthFilter').addEventListener('change', renderSalesTab);
+      $('salesList').addEventListener('click', function (e) {
+        var jump = e.target.closest('[data-jumpbill]');
+        if (jump) { handleJumpBill(e); return; }
+        var dayHead = e.target.closest('[data-togglesalesday]');
+        if (dayHead) {
+          var dk = dayHead.getAttribute('data-togglesalesday');
+          var curOpen = expandedSalesDays[dk] !== undefined ? Boolean(expandedSalesDays[dk]) : true;
+          expandedSalesDays[dk] = !curOpen;
+          renderSalesTab();
+        }
+      });
       $('addCardBtn').addEventListener('click', function () {
         var name = $('newCardName').value.trim(), rate = Number($('newCardRate').value), cap = parseNum($('newCardCap').value), onlineOnly = $('newCardOnlineOnly').checked;
         if (!name) return alert('Nhập tên thẻ trước.');
@@ -1642,7 +1835,7 @@
         customCards.push({ id: id, name: name, color: $('newCardColor').value, rate: rate, cap: cap, onlineOnly: onlineOnly, rateLabel: 'Cashback ' + rate + '%', builtin: false });
         saveCustomCards(); renderCardSelect(id); renderCards(); syncCashback();
       });
-      $('exportJsonBtn').addEventListener('click', function () { $('jsonBox').value = JSON.stringify({ version: 5, bills: state.bills, customCards: customCards, profitItems: profitItems, promos: promos }, null, 2); });
+      $('exportJsonBtn').addEventListener('click', function () { $('jsonBox').value = JSON.stringify({ version: 6, bills: state.bills, customCards: customCards, profitItems: profitItems, promos: promos }, null, 2); });
       $('copyJsonBtn').addEventListener('click', function () { if (!$('jsonBox').value.trim()) $('exportJsonBtn').click(); if (navigator.clipboard) navigator.clipboard.writeText($('jsonBox').value); });
       $('importJsonBtn').addEventListener('click', function () {
         try {
@@ -1650,7 +1843,7 @@
           state.bills = p.bills; customCards = Array.isArray(p.customCards) ? p.customCards : [];
           if (Array.isArray(p.profitItems)) { profitItems = p.profitItems; saveProfitItems(); }
           if (Array.isArray(p.promos)) { promos = p.promos; pruneExpiredPromos(); savePromos(); }
-          saveState(); saveCustomCards(); renderCardSelect(); renderLists(); renderCards(); renderProfitList(); renderPromoCalendar(); renderPromoList();
+          saveState(); saveCustomCards(); renderCardSelect(); renderLists(); renderCards(); renderSalesTab(); renderProfitList(); renderPromoCalendar(); renderPromoList();
         } catch (e) { $('jsonStatus').textContent = 'JSON lỗi: ' + e.message; }
       });
       ['pfOrigPrice', 'pfDiscount', 'pfSell'].forEach(function (id) {
@@ -1767,7 +1960,7 @@
       });
 
       loadState(); loadProfitItems(); loadPromos(); pruneExpiredPromos();
-      renderCardSelect(); renderSubs(); syncCashback(); renderLists(); renderCards(); syncProfitCalc(); renderProfitList(); renderPromoCalendar(); renderPromoList();
+      renderCardSelect(); renderSubs(); syncCashback(); renderLists(); renderCards(); renderSalesTab(); syncProfitCalc(); renderProfitList(); renderPromoCalendar(); renderPromoList();
     })();
   </script>
 </body>
