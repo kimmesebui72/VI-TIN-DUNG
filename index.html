@@ -112,22 +112,9 @@
     .search-row { display: flex; gap: 8px; align-items: center; }
     .search-row input { flex: 1 1 auto; }
     .search-results-wrap { margin-top: 10px; }
-    .promo-cal-wrap { border: 1px solid #e5e7eb; border-radius: 14px; padding: 10px; background: #fafafa; }
-    .promo-cal-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
-    .promo-cal-title { font-weight: 800; font-size: 14px; color: var(--text); }
-    .promo-cal-nav { display: flex; gap: 6px; align-items: center; }
-    .promo-cal-nav .btn { padding: 5px 10px; font-size: 12px; }
-    .promo-cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
-    .promo-cal-dow { text-align: center; font-size: 11px; font-weight: 800; color: var(--muted); padding: 4px 0; }
-    .promo-cal-empty { min-height: 44px; }
-    .promo-cal-day { min-height: 46px; border: 1px solid var(--border); border-radius: 10px; background: #fff; padding: 5px 4px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
-    .promo-cal-day.today { border-color: #2563eb; box-shadow: inset 0 0 0 1px #2563eb; }
-    .promo-cal-day.selected { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .promo-cal-day.past { opacity: 0.42; background: #f3f4f6; cursor: not-allowed; }
-    .promo-cal-day input[type="checkbox"] { width: 15px; height: 15px; margin: 0; accent-color: #14171f; pointer-events: none; }
-    .promo-cal-num { font-size: 12px; font-weight: 800; line-height: 1.1; }
-    .promo-cal-dot { font-size: 9px; font-weight: 700; color: #047857; white-space: nowrap; overflow: hidden; max-width: 100%; }
-    .promo-cal-day.selected .promo-cal-dot { color: #fde68a; }
+    .dow-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .dow-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); background: #f9fafb; border-radius: 8px; padding: 6px 9px; font-size: 12px; font-weight: 700; color: #374151; cursor: pointer; margin: 0; }
+    .dow-chip input[type="checkbox"] { width: 15px; height: 15px; margin: 0; min-width: 15px; }
     .promo-month-head { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; background: #f3f4f6; border-radius: 10px; font-weight: 800; font-size: 13px; margin: 10px 0 8px; }
     .promo-month-head:first-child { margin-top: 0; }
   </style>
@@ -495,28 +482,31 @@
 
         <div class="field">
           <label for="pmName">Tên chương trình</label>
-          <input id="pmName" type="text" placeholder="VD: VCB x VNshop" />
+          <input id="pmName" type="text" placeholder="VD: Flash Sale Shopee 0h" />
         </div>
 
         <div class="field">
-          <label>Lịch tháng (tick vào ô các ngày có sự kiện)</label>
-          <div class="promo-cal-wrap">
-            <div class="promo-cal-top">
-              <div id="pmCalTitle" class="promo-cal-title">Tháng 01/2027</div>
-              <div class="promo-cal-nav">
-                <button id="pmPrevMonthBtn" class="btn" type="button">◀</button>
-                <button id="pmTodayMonthBtn" class="btn" type="button">Hôm nay</button>
-                <button id="pmNextMonthBtn" class="btn" type="button">▶</button>
-              </div>
-            </div>
-            <div id="pmCalGrid" class="promo-cal-grid"></div>
+          <label>Thứ (tick chọn từ T2 đến CN)</label>
+          <div class="dow-grid" id="pmDaysWrap">
+            <label class="dow-chip"><input type="checkbox" value="T2" data-pmdow="1" />T2</label>
+            <label class="dow-chip"><input type="checkbox" value="T3" data-pmdow="1" />T3</label>
+            <label class="dow-chip"><input type="checkbox" value="T4" data-pmdow="1" />T4</label>
+            <label class="dow-chip"><input type="checkbox" value="T5" data-pmdow="1" />T5</label>
+            <label class="dow-chip"><input type="checkbox" value="T6" data-pmdow="1" />T6</label>
+            <label class="dow-chip"><input type="checkbox" value="T7" data-pmdow="1" />T7</label>
+            <label class="dow-chip"><input type="checkbox" value="CN" data-pmdow="1" />CN</label>
           </div>
-          <div id="pmSelectedHint" class="hint">Chưa tick ngày nào.</div>
         </div>
 
-        <div class="field">
-          <label for="pmTime">Thời gian bắt đầu (giờ)</label>
-          <input id="pmTime" type="time" />
+        <div class="grid-2 date-grid">
+          <div class="field">
+            <label for="pmDate">Ngày diễn ra</label>
+            <input id="pmDate" type="date" />
+          </div>
+          <div class="field">
+            <label for="pmTime">Thời gian bắt đầu (giờ)</label>
+            <input id="pmTime" type="time" />
+          </div>
         </div>
 
         <div class="row-btns">
@@ -560,9 +550,6 @@
       var editingId = null;
       var editingProfitId = null;
       var editingPromoId = null;
-      var selectedPromoDates = {};
-      var promoCalYear = new Date().getFullYear();
-      var promoCalMonth = new Date().getMonth();
       var manualCashback = false;
       var expandedCards = {};
       var expandedPendingBills = {};
@@ -654,7 +641,7 @@
         $('viewPromo').style.display = isPromo ? 'block' : 'none';
         if (isCards) renderCards();
         if (isProfit) { syncProfitCalc(); renderProfitList(); }
-        if (isPromo) { pruneExpiredPromos(); renderPromoCalendar(); renderPromoList(); }
+        if (isPromo) { pruneExpiredPromos(); renderPromoList(); }
       }
 
       function loadState() {
@@ -1402,16 +1389,7 @@
         $('pfSumTotal').textContent = (sumTotal >= 0 ? '+' : '') + fmtVND(sumTotal);
       }
 
-      /* ===== KHUYẾN MÃI (LỊCH THÁNG) ===== */
-      var DOW_LABELS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
-      function pad2(n) { return String(n).padStart(2, '0'); }
-      function makeDateKey(y, m0, day) { return y + '-' + pad2(m0 + 1) + '-' + pad2(day); }
-      function getDowLabel(dateStr) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return '';
-        var p = dateStr.split('-');
-        var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
-        return DOW_LABELS[dt.getDay()] || '';
-      }
+      /* ===== KHUYẾN MÃI ===== */
       function loadPromos() {
         try { var raw = safeGet(PROMO_KEY); if (raw) { var p = JSON.parse(raw); if (Array.isArray(p)) promos = p; } } catch (e) {}
       }
@@ -1421,7 +1399,7 @@
         var before = promos.length;
         promos = promos.filter(function (item) {
           var d = item && item.date ? String(item.date).trim() : '';
-          if (!d) return false;
+          if (!d) return true;
           return d >= today;
         });
         var removed = before - promos.length;
@@ -1433,76 +1411,40 @@
             : ('Ngày nào đã qua (trước ' + today + ') sẽ tự động bị xóa.');
         }
       }
-      function updateSelectedPromoHint() {
-        var hint = $('pmSelectedHint'); if (!hint) return;
-        var keys = Object.keys(selectedPromoDates).sort();
-        if (!keys.length) { hint.textContent = 'Chưa tick ngày nào.'; return; }
-        hint.textContent = 'Đã chọn ' + keys.length + ' ngày: ' + keys.map(function (k) { return k.split('-').reverse().join('/'); }).join(', ');
-      }
-      function renderPromoCalendar() {
-        var grid = $('pmCalGrid'), title = $('pmCalTitle');
-        if (!grid || !title) return;
-        var today = getTodayKey();
-        var firstDay = new Date(promoCalYear, promoCalMonth, 1);
-        var daysInMonth = new Date(promoCalYear, promoCalMonth + 1, 0).getDate();
-        var startOffset = (firstDay.getDay() + 6) % 7; // T2 = 0 ... CN = 6
-        title.textContent = 'Tháng ' + pad2(promoCalMonth + 1) + '/' + promoCalYear;
-
-        var existingByDate = {};
-        promos.forEach(function (it) {
-          if (!it || !it.date) return;
-          existingByDate[it.date] = (existingByDate[it.date] || 0) + 1;
+      function getSelectedPromoDays() {
+        var out = [];
+        document.querySelectorAll('#pmDaysWrap input[data-pmdow="1"]').forEach(function (chk) {
+          if (chk.checked) out.push(chk.value);
         });
-
-        var headers = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-        var html = headers.map(function (h) { return '<div class="promo-cal-dow">' + h + '</div>'; }).join('');
-        for (var i = 0; i < startOffset; i++) html += '<div class="promo-cal-empty"></div>';
-
-        for (var d = 1; d <= daysInMonth; d++) {
-          var key = makeDateKey(promoCalYear, promoCalMonth, d);
-          var isPast = key < today;
-          var isToday = key === today;
-          var isSelected = Boolean(selectedPromoDates[key]);
-          var count = existingByDate[key] || 0;
-          var cls = 'promo-cal-day' + (isToday ? ' today' : '') + (isSelected ? ' selected' : '') + (isPast ? ' past' : '');
-          html += '<div class="' + cls + '" data-pmdate="' + key + '"' + (isPast ? ' data-pmpast="1"' : '') + '>' +
-            '<input type="checkbox"' + (isSelected ? ' checked' : '') + (isPast ? ' disabled' : '') + ' />' +
-            '<span class="promo-cal-num">' + d + '</span>' +
-            '<span class="promo-cal-dot">' + (count ? (count + ' CT') : '') + '</span>' +
-            '</div>';
-        }
-        grid.innerHTML = html;
-        updateSelectedPromoHint();
+        return out;
+      }
+      function setSelectedPromoDays(days) {
+        var map = {};
+        (Array.isArray(days) ? days : []).forEach(function (d) { map[d] = true; });
+        document.querySelectorAll('#pmDaysWrap input[data-pmdow="1"]').forEach(function (chk) {
+          chk.checked = Boolean(map[chk.value]);
+        });
       }
       function resetPromoForm() {
         editingPromoId = null;
-        selectedPromoDates = {};
-        var now = new Date();
-        promoCalYear = now.getFullYear();
-        promoCalMonth = now.getMonth();
         $('pmName').value = '';
+        setSelectedPromoDays([]);
+        $('pmDate').value = '';
         $('pmTime').value = '';
         $('promoFormTitle').textContent = 'Thêm chương trình khuyến mãi';
         $('savePromoBtn').textContent = 'Lưu khuyến mãi';
         $('cancelPromoEditBtn').style.display = 'none';
-        renderPromoCalendar();
       }
       function openPromoInForm(it) {
         if (!it) return;
         editingPromoId = it.id;
-        selectedPromoDates = {};
-        if (it.date && /^\d{4}-\d{2}-\d{2}$/.test(it.date)) {
-          selectedPromoDates[it.date] = true;
-          var p = it.date.split('-');
-          promoCalYear = Number(p[0]);
-          promoCalMonth = Number(p[1]) - 1;
-        }
         $('pmName').value = it.name || '';
+        setSelectedPromoDays(it.days || []);
+        $('pmDate').value = it.date || '';
         $('pmTime').value = it.time || '';
         $('promoFormTitle').textContent = 'Sửa chương trình khuyến mãi';
         $('savePromoBtn').textContent = 'Cập nhật';
         $('cancelPromoEditBtn').style.display = 'inline-block';
-        renderPromoCalendar();
         $('viewPromo').scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
       function renderPromoList() {
@@ -1514,11 +1456,15 @@
         var groups = {};
         promos.forEach(function (it) {
           var d = it.date ? String(it.date).trim() : '';
-          var key = /^\d{4}-\d{2}/.test(d) ? d.slice(0, 7) : 'other';
+          var key = /^\d{4}-\d{2}/.test(d) ? d.slice(0, 7) : 'weekly';
           if (!groups[key]) groups[key] = [];
           groups[key].push(it);
         });
-        var keys = Object.keys(groups).sort();
+        var keys = Object.keys(groups).sort(function (a, b) {
+          if (a === 'weekly') return 1;
+          if (b === 'weekly') return -1;
+          return a.localeCompare(b);
+        });
         var html = '';
         keys.forEach(function (k) {
           var items = groups[k].slice().sort(function (a, b) {
@@ -1526,16 +1472,18 @@
             var db = (b.date || '9999-99-99') + ' ' + (b.time || '99:99');
             return da.localeCompare(db);
           });
-          var title = k === 'other' ? 'Khác' : ('Tháng ' + k.split('-')[1] + '/' + k.split('-')[0]);
+          var title = k === 'weekly'
+            ? 'Lặp hàng tuần (chưa đặt ngày)'
+            : ('Tháng ' + k.split('-')[1] + '/' + k.split('-')[0]);
           html += '<div class="promo-month-head"><span>' + esc(title) + '</span><span>' + items.length + ' CT</span></div>';
           html += items.map(function (it) {
-            var dowTxt = it.date ? getDowLabel(it.date) : '';
-            var dateTxt = it.date ? it.date.split('-').reverse().join('/') : '-';
+            var daysTxt = (Array.isArray(it.days) && it.days.length) ? it.days.join(', ') : 'Chưa chọn thứ';
+            var dateTxt = it.date ? it.date.split('-').reverse().join('/') : 'Không cố định ngày';
             var timeTxt = it.time ? it.time : 'Chưa đặt giờ';
             var isEditing = editingPromoId === it.id;
             return '<div class="bill-card' + (isEditing ? ' expanded' : '') + '">' +
               '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong>' + esc(it.name || 'Khuyến mãi') + '</strong><span class="badge">' + esc(timeTxt) + '</span></div>' +
-              '<div class="profit-item-meta">Ngày: ' + esc(dateTxt) + (dowTxt ? (' · ' + esc(dowTxt)) : '') + '</div>' +
+              '<div class="profit-item-meta">Ngày: ' + esc(dateTxt) + ' · Thứ: ' + esc(daysTxt) + '</div>' +
               '<div class="row-btns"><button type="button" class="btn" style="padding:6px 10px;font-size:12px;" data-editpm="' + esc(it.id) + '">Sửa</button><button type="button" class="btn btn-danger" data-delpm="' + esc(it.id) + '">Xóa</button></div></div>';
           }).join('');
         });
@@ -1642,7 +1590,7 @@
         customCards.push({ id: id, name: name, color: $('newCardColor').value, rate: rate, cap: cap, onlineOnly: onlineOnly, rateLabel: 'Cashback ' + rate + '%', builtin: false });
         saveCustomCards(); renderCardSelect(id); renderCards(); syncCashback();
       });
-      $('exportJsonBtn').addEventListener('click', function () { $('jsonBox').value = JSON.stringify({ version: 5, bills: state.bills, customCards: customCards, profitItems: profitItems, promos: promos }, null, 2); });
+      $('exportJsonBtn').addEventListener('click', function () { $('jsonBox').value = JSON.stringify({ version: 4, bills: state.bills, customCards: customCards, profitItems: profitItems, promos: promos }, null, 2); });
       $('copyJsonBtn').addEventListener('click', function () { if (!$('jsonBox').value.trim()) $('exportJsonBtn').click(); if (navigator.clipboard) navigator.clipboard.writeText($('jsonBox').value); });
       $('importJsonBtn').addEventListener('click', function () {
         try {
@@ -1650,7 +1598,7 @@
           state.bills = p.bills; customCards = Array.isArray(p.customCards) ? p.customCards : [];
           if (Array.isArray(p.profitItems)) { profitItems = p.profitItems; saveProfitItems(); }
           if (Array.isArray(p.promos)) { promos = p.promos; pruneExpiredPromos(); savePromos(); }
-          saveState(); saveCustomCards(); renderCardSelect(); renderLists(); renderCards(); renderProfitList(); renderPromoCalendar(); renderPromoList();
+          saveState(); saveCustomCards(); renderCardSelect(); renderLists(); renderCards(); renderProfitList(); renderPromoList();
         } catch (e) { $('jsonStatus').textContent = 'JSON lỗi: ' + e.message; }
       });
       ['pfOrigPrice', 'pfDiscount', 'pfSell'].forEach(function (id) {
@@ -1695,56 +1643,25 @@
         saveProfitItems(); renderProfitList();
       });
 
-      $('pmCalGrid').addEventListener('click', function (e) {
-        var cell = e.target.closest('[data-pmdate]');
-        if (!cell || cell.getAttribute('data-pmpast') === '1') return;
-        var dk = cell.getAttribute('data-pmdate');
-        if (selectedPromoDates[dk]) delete selectedPromoDates[dk];
-        else selectedPromoDates[dk] = true;
-        renderPromoCalendar();
-      });
-      $('pmPrevMonthBtn').addEventListener('click', function () {
-        promoCalMonth -= 1;
-        if (promoCalMonth < 0) { promoCalMonth = 11; promoCalYear -= 1; }
-        renderPromoCalendar();
-      });
-      $('pmNextMonthBtn').addEventListener('click', function () {
-        promoCalMonth += 1;
-        if (promoCalMonth > 11) { promoCalMonth = 0; promoCalYear += 1; }
-        renderPromoCalendar();
-      });
-      $('pmTodayMonthBtn').addEventListener('click', function () {
-        var now = new Date();
-        promoCalYear = now.getFullYear();
-        promoCalMonth = now.getMonth();
-        renderPromoCalendar();
-      });
       $('resetPromoBtn').addEventListener('click', resetPromoForm);
       $('cancelPromoEditBtn').addEventListener('click', resetPromoForm);
       $('savePromoBtn').addEventListener('click', function () {
         var name = $('pmName').value.trim();
+        var days = getSelectedPromoDays();
+        var date = $('pmDate').value || '';
         var time = $('pmTime').value || '';
-        var today = getTodayKey();
-        var dates = Object.keys(selectedPromoDates).filter(function (d) { return d >= today; }).sort();
         if (!name) return alert('Nhập tên chương trình trước.');
-        if (!dates.length) return alert('Tick chọn ít nhất 1 ngày trên lịch.');
-
+        var today = getTodayKey();
+        if (date && date < today) return alert('Ngày diễn ra đã qua nên không thể lưu.');
+        var item = { id: editingPromoId || ('pm_' + Date.now()), name: name, days: days, date: date, time: time };
         if (editingPromoId) {
-          var firstDate = dates[0];
           var idx = promos.findIndex(function (x) { return x.id === editingPromoId; });
-          var updated = { id: editingPromoId, name: name, date: firstDate, time: time };
-          if (idx >= 0) promos[idx] = updated; else promos.unshift(updated);
-          dates.slice(1).forEach(function (d, i) {
-            promos.unshift({ id: 'pm_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5), name: name, date: d, time: time });
-          });
+          if (idx >= 0) promos[idx] = item; else promos.unshift(item);
         } else {
-          dates.forEach(function (d, i) {
-            promos.unshift({ id: 'pm_' + Date.now() + '_' + i + '_' + Math.random().toString(36).slice(2, 5), name: name, date: d, time: time });
-          });
+          promos.unshift(item);
         }
         pruneExpiredPromos();
         savePromos();
-        renderPromoCalendar();
         renderPromoList();
         resetPromoForm();
       });
@@ -1762,12 +1679,11 @@
         promos = promos.filter(function (x) { return x.id !== delId; });
         if (editingPromoId === delId) resetPromoForm();
         savePromos();
-        renderPromoCalendar();
         renderPromoList();
       });
 
       loadState(); loadProfitItems(); loadPromos(); pruneExpiredPromos();
-      renderCardSelect(); renderSubs(); syncCashback(); renderLists(); renderCards(); syncProfitCalc(); renderProfitList(); renderPromoCalendar(); renderPromoList();
+      renderCardSelect(); renderSubs(); syncCashback(); renderLists(); renderCards(); syncProfitCalc(); renderProfitList(); renderPromoList();
     })();
   </script>
 </body>
