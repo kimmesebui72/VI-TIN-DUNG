@@ -90,6 +90,8 @@
     .card-tx-meta { opacity: 0.92; margin-top: 2px; font-size: 11px; }
     .card-tx-subs { margin: 4px 0 0 16px; padding: 0; font-size: 11px; opacity: 0.92; }
     .badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #eef2ff; color: #3730a3; margin-left: 6px; }
+    .badge-warn { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+    .badge-ok { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
     .muted-small { color: var(--muted); font-size: 12px; }
     .summary-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 12px; }
     .stat-card { background: var(--surface); border: 1px solid #e5e7eb; border-radius: 14px; padding: 12px; }
@@ -136,6 +138,14 @@
     .sales-day-title { font-weight: 800; font-size: 13px; color: var(--text); }
     .sales-day-meta { font-size: 11px; color: var(--muted); font-weight: 600; }
     .sales-day-body { margin-bottom: 8px; }
+    .undeliv-box { border: 1px solid var(--warn-border); background: var(--warn-bg); border-radius: 14px; padding: 12px; margin-bottom: 14px; }
+    .undeliv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .undeliv-title { font-weight: 800; font-size: 14px; color: var(--warn-text); }
+    .undeliv-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+    @media (max-width: 480px) { .undeliv-stats { grid-template-columns: minmax(0, 1fr); } }
+    .undeliv-stat { background: #fff; border: 1px solid var(--warn-border); border-radius: 10px; padding: 8px 10px; }
+    .undeliv-item { background: #fff; border: 1px solid #fed7aa; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+    .undeliv-item:last-child { margin-bottom: 0; }
   </style>
 </head>
 <body>
@@ -364,6 +374,28 @@
           <div class="stat-label">Tổng lãi/lỗ (gồm xu)</div>
           <div id="salesSumProfit" class="stat-val profit-pos" style="font-size:15px;">+0 đ</div>
         </div>
+      </div>
+
+      <div class="undeliv-box">
+        <div class="undeliv-head">
+          <span class="undeliv-title" id="undelivTitle">Chưa giao (0 đơn)</span>
+          <span class="muted-small" id="undelivScopeNote">Chưa tick “Đã giao Bảo”</span>
+        </div>
+        <div class="undeliv-stats">
+          <div class="undeliv-stat">
+            <div class="stat-label">Tổng GD chưa giao</div>
+            <div id="undelivAmt" class="stat-val" style="font-size:14px;">0 đ</div>
+          </div>
+          <div class="undeliv-stat">
+            <div class="stat-label">Tổng giá bán</div>
+            <div id="undelivCost" class="stat-val" style="font-size:14px;">0 đ</div>
+          </div>
+          <div class="undeliv-stat">
+            <div class="stat-label">Lãi/lỗ (gồm xu)</div>
+            <div id="undelivProfit" class="stat-val profit-pos" style="font-size:14px;">+0 đ</div>
+          </div>
+        </div>
+        <div id="undelivList"></div>
       </div>
 
       <div class="panel">
@@ -622,6 +654,7 @@
           id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
           title: '', code: '', amount: '', affiliate: '',
           isSale: false, cost: '', coinPct: '', coinVal: '', manualCoin: false,
+          deliveredBao: false,
           isReturn: false, returnDate: ''
         };
       }
@@ -857,6 +890,7 @@
               '</div>'
             ) : '') +
             '<div class="field"><label>Affiliate (đ)</label><input type="text" inputmode="numeric" data-k="affiliate" data-i="' + idx + '" value="' + ((sub.affiliate !== '' && sub.affiliate !== undefined && sub.affiliate !== null) ? fmtDots(parseNum(sub.affiliate)) : '') + '" placeholder="0" /></div>' +
+            '<div class="field" style="margin-bottom:0;"><label class="chk-row" style="margin-bottom:0;cursor:pointer;"><input type="checkbox" data-k="deliveredBao" data-i="' + idx + '"' + (sub.deliveredBao ? ' checked' : '') + ' />Đã giao Bảo</label></div>' +
             (sub.isReturn ? '<div class="warn">Đơn này đã đánh dấu Trả hàng — trừ khỏi tiền giao dịch, cashback, affiliate và lãi/lỗ.</div>' : '');
           box.appendChild(div);
         });
@@ -940,7 +974,10 @@
         if (!q) return false;
         var qNorm = normalizeSearchStr(q), qDigits = normalizeDigitsStr(q), t = getBillTotals(bill), subs = Array.isArray(bill.subs) ? bill.subs : [], cardName = allCardsMap[bill.cardId] || '';
         var subParts = [], subDigits = [];
-        subs.forEach(function (s) { subParts.push(s.code, s.title, s.returnDate); subDigits.push(normalizeDigitsStr(s.amount), normalizeDigitsStr(s.cost), normalizeDigitsStr(s.affiliate), normalizeDigitsStr(getSubCoinVal(s))); });
+        subs.forEach(function (s) {
+          subParts.push(s.code, s.title, s.returnDate, s.deliveredBao ? 'da giao bao' : 'chua giao');
+          subDigits.push(normalizeDigitsStr(s.amount), normalizeDigitsStr(s.cost), normalizeDigitsStr(s.affiliate), normalizeDigitsStr(getSubCoinVal(s)));
+        });
         var textHaystack = normalizeSearchStr([bill.id, getBillDisplayTitle(bill), bill.title, bill.channel, bill.mcc, cardName, bill.cardId, bill.txDate, bill.postDate, bill.returnDate, bill.cbRate !== undefined ? (bill.cbRate + '%') : '', t.profit >= 0 ? ('+' + t.profit) : String(t.profit), t.returnCount > 0 ? 'tra hang' : '', subs.some(function (s) { return s.isSale; }) ? 'ban hang' : ''].concat(subParts).filter(Boolean).join(' '));
         var digitHaystack = [normalizeDigitsStr(bill.txDate), normalizeDigitsStr(bill.postDate), normalizeDigitsStr(bill.returnDate), normalizeDigitsStr(t.amount), normalizeDigitsStr(t.spendAmount), normalizeDigitsStr(t.salesAmount), normalizeDigitsStr(t.cost), normalizeDigitsStr(t.coin), normalizeDigitsStr(t.cashback), normalizeDigitsStr(t.affiliate), normalizeDigitsStr(Math.abs(t.profit)), normalizeDigitsStr(t.returnedAmount)].concat(subDigits).filter(Boolean).join(' ');
         return (qNorm && textHaystack.indexOf(qNorm) !== -1) || (qDigits && digitHaystack.indexOf(qDigits) !== -1);
@@ -963,7 +1000,7 @@
             ? '<span class="badge" style="background:#fff7ed;color:#c2410c;">Thiếu: ' + esc(miss.join(', ')) + '</span>'
             : (t.returnCount > 0 ? '<span class="badge" style="background:#fef2f2;color:#b91c1c;">Trả hàng</span>' : '<span class="badge" style="background:#ecfdf5;color:#047857;">Đủ thông tin</span>');
           var subLine = subs.length ? ('<div class="muted-small" style="margin-top:4px;">Đơn con: ' + subs.map(function (s) {
-            return esc((s.code ? s.code + ' · ' : '') + (s.title || 'Đơn con') + (s.isReturn ? ' [Trả]' : (s.isSale ? ' [Bán]' : '')) + ' ' + fmtVND(parseNum(s.amount)));
+            return esc((s.code ? s.code + ' · ' : '') + (s.title || 'Đơn con') + (s.isReturn ? ' [Trả]' : (s.isSale ? (' [Bán' + (s.deliveredBao ? ' · Đã giao Bảo' : ' · Chưa giao') + ']') : '')) + ' ' + fmtVND(parseNum(s.amount)));
           }).join(' | ') + '</div>') : '';
           return '<div class="bill-card" style="margin-bottom:8px;"><strong>' + esc(getBillDisplayTitle(bill)) + '</strong> <span class="badge">' + esc(allCardsMap[bill.cardId] || 'Chưa chọn thẻ') + '</span> ' + statusBadge +
             '<div class="muted-small">' + esc(bill.channel || '-') + (codes.length ? (' · Mã: ' + esc(codes.join(', '))) : '') + ' · GD: ' + esc(bill.txDate || '-') + ' · BT: ' + esc(bill.postDate || '-') + ' · Tổng: ' + fmtVND(t.amount) + ' · CB: ' + fmtVND(t.cashback) + ' · Aff: ' + fmtVND(t.affiliate) + '</div>' +
@@ -1181,7 +1218,7 @@
           if (isExpanded) {
             txHtml = bills.length ? ('<div class="card-tx-box"><div class="card-tx-title">Giao dịch (' + bills.length + ')</div>' + bills.map(function (b) {
               var bt = getBillTotals(b), subs = Array.isArray(b.subs) ? b.subs : [];
-              var subsHtml = subs.length ? ('<ul class="card-tx-subs">' + subs.map(function (s) { return '<li>' + (s.code ? esc(s.code) + ' · ' : '') + esc(s.title || 'Đơn con') + (s.isReturn ? ' [Trả hàng]' : (s.isSale ? ' [Bán hàng]' : '')) + ': <strong>' + fmtVND(parseNum(s.amount)) + '</strong> · Aff: ' + fmtVND(s.isReturn ? 0 : parseNum(s.affiliate)) + '</li>'; }).join('') + '</ul>') : '';
+              var subsHtml = subs.length ? ('<ul class="card-tx-subs">' + subs.map(function (s) { return '<li>' + (s.code ? esc(s.code) + ' · ' : '') + esc(s.title || 'Đơn con') + (s.isReturn ? ' [Trả hàng]' : (s.isSale ? (' [Bán hàng' + (s.deliveredBao ? ' · Đã giao Bảo' : '') + ']') : '')) + ': <strong>' + fmtVND(parseNum(s.amount)) + '</strong> · Aff: ' + fmtVND(s.isReturn ? 0 : parseNum(s.affiliate)) + '</li>'; }).join('') + '</ul>') : '';
               return '<div class="card-tx-item"><div class="card-tx-top"><span>' + esc(getBillDisplayTitle(b)) + '</span>' + (bt.isReturnBill ? '<span class="ret-amt">' + fmtVND(subs.reduce(function (a, s) { return a + parseNum(s.amount); }, 0)) + '</span>' : '<span>' + fmtVND(bt.amount) + '</span>') + '</div><div class="card-tx-meta">' + esc(b.channel || '-') + ' · GD: ' + esc(b.txDate || '-') + ' · BT: ' + esc(b.postDate || '-') + ' · CB: ' + fmtVND(bt.cashback) + ' · Aff: ' + fmtVND(bt.affiliate) + '</div>' + subsHtml + '<div style="margin-top:6px;"><button type="button" class="btn btn-light" data-jumpbill="' + esc(b.id) + '">Sửa bill</button></div></div>';
             }).join('') + '</div>') : '<div class="card-tx-box"><div class="card-tx-meta">Chưa có giao dịch trong kỳ này.</div></div>';
           }
@@ -1196,7 +1233,7 @@
         renderCardSearch(filteredBills);
       }
 
-      /* ===== TAB BÁN HÀNG (TỔNG HỢP THEO THÁNG -> THEO NGÀY GIAO DỊCH) ===== */
+      /* ===== TAB BÁN HÀNG (TỔNG HỢP THEO THÁNG -> THEO NGÀY GIAO DỊCH + CHƯA GIAO) ===== */
       function collectSaleEntries() {
         var allCardsMap = {};
         getAllCards().forEach(function (c) { allCardsMap[c.id] = c.name; });
@@ -1215,6 +1252,7 @@
             var profit = cost - amt + coin;
             entries.push({
               billId: bill.id,
+              subIdx: idx,
               billTitle: getBillDisplayTitle(bill),
               cardName: allCardsMap[bill.cardId] || 'Chưa chọn thẻ',
               channel: bill.channel || '-',
@@ -1227,7 +1265,8 @@
               amount: amt,
               cost: cost,
               coin: coin,
-              profit: profit
+              profit: profit,
+              deliveredBao: Boolean(s.deliveredBao)
             });
           });
         });
@@ -1238,6 +1277,7 @@
         var sel = $('salesMonthFilter');
         var listBox = $('salesList');
         var titleEl = $('salesListTitle');
+        var undelivList = $('undelivList');
         if (!sel || !listBox) return;
 
         var entries = collectSaleEntries();
@@ -1269,11 +1309,19 @@
         });
 
         var sumAmt = 0, sumCost = 0, sumProfit = 0;
+        var undelivItems = [];
+        var uAmt = 0, uCost = 0, uProfit = 0;
         var dayGroups = {};
         filtered.forEach(function (e) {
           sumAmt += e.amount;
           sumCost += e.cost;
           sumProfit += e.profit;
+          if (!e.deliveredBao) {
+            undelivItems.push(e);
+            uAmt += e.amount;
+            uCost += e.cost;
+            uProfit += e.profit;
+          }
           if (!dayGroups[e.dayKey]) dayGroups[e.dayKey] = [];
           dayGroups[e.dayKey].push(e);
         });
@@ -1282,6 +1330,34 @@
         $('salesSumCost').textContent = fmtVND(sumCost);
         $('salesSumProfit').className = 'stat-val ' + (sumProfit >= 0 ? 'profit-pos' : 'profit-neg');
         $('salesSumProfit').textContent = (sumProfit >= 0 ? '+' : '') + fmtVND(sumProfit);
+
+        $('undelivTitle').textContent = 'Chưa giao (' + undelivItems.length + ' đơn)';
+        $('undelivScopeNote').textContent = chosenMonth === 'all' ? 'Tất cả các tháng · Chưa tick “Đã giao Bảo”' : ('Tháng ' + chosenMonth.split('-').reverse().join('/') + ' · Chưa tick “Đã giao Bảo”');
+        $('undelivAmt').textContent = fmtVND(uAmt);
+        $('undelivCost').textContent = fmtVND(uCost);
+        $('undelivProfit').className = 'stat-val ' + (uProfit >= 0 ? 'profit-pos' : 'profit-neg');
+        $('undelivProfit').textContent = (uProfit >= 0 ? '+' : '') + fmtVND(uProfit);
+
+        if (undelivList) {
+          if (!undelivItems.length) {
+            undelivList.innerHTML = '<div class="muted-small">Tất cả đơn bán hàng trong kỳ đã tick “Đã giao Bảo”.</div>';
+          } else {
+            undelivList.innerHTML = undelivItems.map(function (it) {
+              var pCls = it.profit >= 0 ? 'profit-pos' : 'profit-neg';
+              return '<div class="undeliv-item">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+                  '<strong>' + (it.code ? esc(it.code) + ' · ' : '') + esc(it.subTitle) + '</strong>' +
+                  '<span class="' + pCls + '">' + (it.profit >= 0 ? '+' : '') + fmtVND(it.profit) + '</span>' +
+                '</div>' +
+                '<div class="profit-item-meta">' + esc(it.cardName) + ' · ' + esc(it.channel) + ' · GD: ' + esc(it.txDate) + ' · Tiền GD: ' + fmtVND(it.amount) + ' · Bán: ' + fmtVND(it.cost) + '</div>' +
+                '<div class="row-btns" style="margin-top:6px;">' +
+                  '<label class="chk-row" style="margin:0;cursor:pointer;"><input type="checkbox" data-togglebao-bill="' + esc(it.billId) + '" data-togglebao-sub="' + it.subIdx + '" />Đã giao Bảo</label>' +
+                  '<button type="button" class="btn" style="padding:4px 9px;font-size:11px;" data-jumpbill="' + esc(it.billId) + '">Sửa bill</button>' +
+                '</div>' +
+              '</div>';
+            }).join('');
+          }
+        }
 
         if (titleEl) {
           if (chosenMonth === 'all') titleEl.textContent = 'Tổng hợp theo ngày giao dịch (Tất cả các tháng)';
@@ -1311,13 +1387,19 @@
           var cardsHtml = items.map(function (it) {
             dAmt += it.amount; dCost += it.cost; dCoin += it.coin; dProfit += it.profit;
             var pCls = it.profit >= 0 ? 'profit-pos' : 'profit-neg';
+            var statusBadge = it.deliveredBao
+              ? '<span class="badge badge-ok">Đã giao Bảo</span>'
+              : '<span class="badge badge-warn">Chưa giao</span>';
             return '<div class="bill-card" style="margin-bottom:8px;">' +
-              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
-                '<strong>' + (it.code ? esc(it.code) + ' · ' : '') + esc(it.subTitle) + '</strong>' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                '<div><strong>' + (it.code ? esc(it.code) + ' · ' : '') + esc(it.subTitle) + '</strong>' + statusBadge + '</div>' +
                 '<span class="' + pCls + '">' + (it.profit >= 0 ? '+' : '') + fmtVND(it.profit) + '</span>' +
               '</div>' +
               '<div class="profit-item-meta">' + esc(it.cardName) + ' · ' + esc(it.channel) + ' · Bill: ' + esc(it.billTitle) + ' · GD: ' + fmtVND(it.amount) + ' · Bán: ' + fmtVND(it.cost) + (it.coin > 0 ? (' · Xu: +' + fmtVND(it.coin)) : '') + '</div>' +
-              '<div class="row-btns" style="margin-top:6px;"><button type="button" class="btn" style="padding:5px 10px;font-size:12px;" data-jumpbill="' + esc(it.billId) + '">Sửa bill</button></div>' +
+              '<div class="row-btns" style="margin-top:6px;">' +
+                '<label class="chk-row" style="margin:0;cursor:pointer;"><input type="checkbox" data-togglebao-bill="' + esc(it.billId) + '" data-togglebao-sub="' + it.subIdx + '"' + (it.deliveredBao ? ' checked' : '') + ' />Đã giao Bảo</label>' +
+                '<button type="button" class="btn" style="padding:5px 10px;font-size:12px;" data-jumpbill="' + esc(it.billId) + '">Sửa bill</button>' +
+              '</div>' +
             '</div>';
           }).join('');
           var dayLabel = dk === 'no_date' ? 'Chưa có ngày GD' : ('Ngày ' + dk.split('-').reverse().join('/'));
@@ -1387,6 +1469,20 @@
         var billId = btn.getAttribute('data-jumpbill');
         var bill = state.bills.find(function (x) { return x.id === billId; });
         openBillInForm(bill);
+      }
+
+      function handleToggleBaoChange(e) {
+        var chk = e.target.closest('input[data-togglebao-bill]');
+        if (!chk) return;
+        var billId = chk.getAttribute('data-togglebao-bill');
+        var subIdx = Number(chk.getAttribute('data-togglebao-sub'));
+        var bill = state.bills.find(function (x) { return x.id === billId; });
+        if (!bill || !Array.isArray(bill.subs) || !bill.subs[subIdx]) return;
+        bill.subs[subIdx].deliveredBao = chk.checked;
+        saveState();
+        renderSalesTab();
+        renderCards();
+        renderLists();
       }
 
       function bindListActions(containerId) {
@@ -1735,7 +1831,7 @@
             draftSubs[i].manualCoin = false;
             draftSubs[i].coinVal = String(getSubCoinVal(draftSubs[i]));
           }
-          renderSubs();
+          if (k === 'isSale' || k === 'isReturn') renderSubs();
         } else if (k === 'amount' || k === 'affiliate' || k === 'cost') {
           var n = parseNum(inp.value);
           draftSubs[i][k] = inp.value === '' ? '' : String(n);
@@ -1773,6 +1869,7 @@
       $('saveBillBtn').addEventListener('click', function () {
         var trimmedSubs = draftSubs.slice(0, MAX_SUBS_PER_BILL).map(function (s) {
           var copy = JSON.parse(JSON.stringify(s));
+          copy.deliveredBao = Boolean(s.deliveredBao);
           if (copy.isSale && !copy.isReturn) {
             copy.coinVal = String(getSubCoinVal(copy));
           } else {
@@ -1817,6 +1914,9 @@
       $('closeSpendDetailBtn').addEventListener('click', function () { window.__spendDetailOpen = false; renderCards(); });
       $('spendDetailList').addEventListener('click', handleJumpBill);
       $('salesMonthFilter').addEventListener('change', renderSalesTab);
+      $('undelivList').addEventListener('change', handleToggleBaoChange);
+      $('undelivList').addEventListener('click', handleJumpBill);
+      $('salesList').addEventListener('change', handleToggleBaoChange);
       $('salesList').addEventListener('click', function (e) {
         var jump = e.target.closest('[data-jumpbill]');
         if (jump) { handleJumpBill(e); return; }
