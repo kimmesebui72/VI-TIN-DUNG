@@ -379,7 +379,7 @@
       <div class="undeliv-box">
         <div class="undeliv-head">
           <span class="undeliv-title" id="undelivTitle">Chưa giao (0 đơn)</span>
-          <span class="muted-small" id="undelivScopeNote">Chưa tick “Đã giao Bảo”</span>
+          <span class="muted-small" id="undelivScopeNote">Chưa tick “Đã nhận”</span>
         </div>
         <div class="undeliv-stats">
           <div class="undeliv-stat">
@@ -654,9 +654,14 @@
           id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
           title: '', code: '', amount: '', affiliate: '',
           isSale: false, cost: '', coinPct: '', coinVal: '', manualCoin: false,
-          deliveredBao: false,
+          deliveredBao: false, deliveredTo: '',
           isReturn: false, returnDate: ''
         };
+      }
+      function getReceivedLabel(deliveredBao, deliveredTo) {
+        if (!deliveredBao) return 'Chưa giao';
+        var name = String(deliveredTo || '').trim();
+        return name ? ('Đã nhận ' + name) : 'Đã nhận';
       }
       function parseNum(v) {
         if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
@@ -890,7 +895,10 @@
               '</div>'
             ) : '') +
             '<div class="field"><label>Affiliate (đ)</label><input type="text" inputmode="numeric" data-k="affiliate" data-i="' + idx + '" value="' + ((sub.affiliate !== '' && sub.affiliate !== undefined && sub.affiliate !== null) ? fmtDots(parseNum(sub.affiliate)) : '') + '" placeholder="0" /></div>' +
-            '<div class="field" style="margin-bottom:0;"><label class="chk-row" style="margin-bottom:0;cursor:pointer;"><input type="checkbox" data-k="deliveredBao" data-i="' + idx + '"' + (sub.deliveredBao ? ' checked' : '') + ' />Đã giao Bảo</label></div>' +
+            '<div class="field" style="margin-bottom:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
+              '<label class="chk-row" style="margin-bottom:0;cursor:pointer;white-space:nowrap;"><input type="checkbox" data-k="deliveredBao" data-i="' + idx + '"' + (sub.deliveredBao ? ' checked' : '') + ' />Đã nhận</label>' +
+              '<input type="text" data-k="deliveredTo" data-i="' + idx + '" value="' + esc(sub.deliveredTo || '') + '" placeholder="Tên (VD: Bảo)" style="padding:7px 10px;font-size:13px;max-width:170px;" />' +
+            '</div>' +
             (sub.isReturn ? '<div class="warn">Đơn này đã đánh dấu Trả hàng — trừ khỏi tiền giao dịch, cashback, affiliate và lãi/lỗ.</div>' : '');
           box.appendChild(div);
         });
@@ -975,7 +983,7 @@
         var qNorm = normalizeSearchStr(q), qDigits = normalizeDigitsStr(q), t = getBillTotals(bill), subs = Array.isArray(bill.subs) ? bill.subs : [], cardName = allCardsMap[bill.cardId] || '';
         var subParts = [], subDigits = [];
         subs.forEach(function (s) {
-          subParts.push(s.code, s.title, s.returnDate, s.deliveredBao ? 'da giao bao' : 'chua giao');
+          subParts.push(s.code, s.title, s.returnDate, s.deliveredTo, s.deliveredBao ? ('da nhan ' + (s.deliveredTo || '')) : 'chua giao');
           subDigits.push(normalizeDigitsStr(s.amount), normalizeDigitsStr(s.cost), normalizeDigitsStr(s.affiliate), normalizeDigitsStr(getSubCoinVal(s)));
         });
         var textHaystack = normalizeSearchStr([bill.id, getBillDisplayTitle(bill), bill.title, bill.channel, bill.mcc, cardName, bill.cardId, bill.txDate, bill.postDate, bill.returnDate, bill.cbRate !== undefined ? (bill.cbRate + '%') : '', t.profit >= 0 ? ('+' + t.profit) : String(t.profit), t.returnCount > 0 ? 'tra hang' : '', subs.some(function (s) { return s.isSale; }) ? 'ban hang' : ''].concat(subParts).filter(Boolean).join(' '));
@@ -1000,7 +1008,7 @@
             ? '<span class="badge" style="background:#fff7ed;color:#c2410c;">Thiếu: ' + esc(miss.join(', ')) + '</span>'
             : (t.returnCount > 0 ? '<span class="badge" style="background:#fef2f2;color:#b91c1c;">Trả hàng</span>' : '<span class="badge" style="background:#ecfdf5;color:#047857;">Đủ thông tin</span>');
           var subLine = subs.length ? ('<div class="muted-small" style="margin-top:4px;">Đơn con: ' + subs.map(function (s) {
-            return esc((s.code ? s.code + ' · ' : '') + (s.title || 'Đơn con') + (s.isReturn ? ' [Trả]' : (s.isSale ? (' [Bán' + (s.deliveredBao ? ' · Đã giao Bảo' : ' · Chưa giao') + ']') : '')) + ' ' + fmtVND(parseNum(s.amount)));
+            return esc((s.code ? s.code + ' · ' : '') + (s.title || 'Đơn con') + (s.isReturn ? ' [Trả]' : (s.isSale ? (' [Bán · ' + getReceivedLabel(s.deliveredBao, s.deliveredTo) + ']') : '')) + ' ' + fmtVND(parseNum(s.amount)));
           }).join(' | ') + '</div>') : '';
           return '<div class="bill-card" style="margin-bottom:8px;"><strong>' + esc(getBillDisplayTitle(bill)) + '</strong> <span class="badge">' + esc(allCardsMap[bill.cardId] || 'Chưa chọn thẻ') + '</span> ' + statusBadge +
             '<div class="muted-small">' + esc(bill.channel || '-') + (codes.length ? (' · Mã: ' + esc(codes.join(', '))) : '') + ' · GD: ' + esc(bill.txDate || '-') + ' · BT: ' + esc(bill.postDate || '-') + ' · Tổng: ' + fmtVND(t.amount) + ' · CB: ' + fmtVND(t.cashback) + ' · Aff: ' + fmtVND(t.affiliate) + '</div>' +
@@ -1218,7 +1226,7 @@
           if (isExpanded) {
             txHtml = bills.length ? ('<div class="card-tx-box"><div class="card-tx-title">Giao dịch (' + bills.length + ')</div>' + bills.map(function (b) {
               var bt = getBillTotals(b), subs = Array.isArray(b.subs) ? b.subs : [];
-              var subsHtml = subs.length ? ('<ul class="card-tx-subs">' + subs.map(function (s) { return '<li>' + (s.code ? esc(s.code) + ' · ' : '') + esc(s.title || 'Đơn con') + (s.isReturn ? ' [Trả hàng]' : (s.isSale ? (' [Bán hàng' + (s.deliveredBao ? ' · Đã giao Bảo' : '') + ']') : '')) + ': <strong>' + fmtVND(parseNum(s.amount)) + '</strong> · Aff: ' + fmtVND(s.isReturn ? 0 : parseNum(s.affiliate)) + '</li>'; }).join('') + '</ul>') : '';
+              var subsHtml = subs.length ? ('<ul class="card-tx-subs">' + subs.map(function (s) { return '<li>' + (s.code ? esc(s.code) + ' · ' : '') + esc(s.title || 'Đơn con') + (s.isReturn ? ' [Trả hàng]' : (s.isSale ? (' [Bán hàng · ' + esc(getReceivedLabel(s.deliveredBao, s.deliveredTo)) + ']') : '')) + ': <strong>' + fmtVND(parseNum(s.amount)) + '</strong> · Aff: ' + fmtVND(s.isReturn ? 0 : parseNum(s.affiliate)) + '</li>'; }).join('') + '</ul>') : '';
               return '<div class="card-tx-item"><div class="card-tx-top"><span>' + esc(getBillDisplayTitle(b)) + '</span>' + (bt.isReturnBill ? '<span class="ret-amt">' + fmtVND(subs.reduce(function (a, s) { return a + parseNum(s.amount); }, 0)) + '</span>' : '<span>' + fmtVND(bt.amount) + '</span>') + '</div><div class="card-tx-meta">' + esc(b.channel || '-') + ' · GD: ' + esc(b.txDate || '-') + ' · BT: ' + esc(b.postDate || '-') + ' · CB: ' + fmtVND(bt.cashback) + ' · Aff: ' + fmtVND(bt.affiliate) + '</div>' + subsHtml + '<div style="margin-top:6px;"><button type="button" class="btn btn-light" data-jumpbill="' + esc(b.id) + '">Sửa bill</button></div></div>';
             }).join('') + '</div>') : '<div class="card-tx-box"><div class="card-tx-meta">Chưa có giao dịch trong kỳ này.</div></div>';
           }
@@ -1266,7 +1274,8 @@
               cost: cost,
               coin: coin,
               profit: profit,
-              deliveredBao: Boolean(s.deliveredBao)
+              deliveredBao: Boolean(s.deliveredBao),
+              deliveredTo: String(s.deliveredTo || '').trim()
             });
           });
         });
@@ -1332,7 +1341,7 @@
         $('salesSumProfit').textContent = (sumProfit >= 0 ? '+' : '') + fmtVND(sumProfit);
 
         $('undelivTitle').textContent = 'Chưa giao (' + undelivItems.length + ' đơn)';
-        $('undelivScopeNote').textContent = chosenMonth === 'all' ? 'Tất cả các tháng · Chưa tick “Đã giao Bảo”' : ('Tháng ' + chosenMonth.split('-').reverse().join('/') + ' · Chưa tick “Đã giao Bảo”');
+        $('undelivScopeNote').textContent = chosenMonth === 'all' ? 'Tất cả các tháng · Chưa tick “Đã nhận”' : ('Tháng ' + chosenMonth.split('-').reverse().join('/') + ' · Chưa tick “Đã nhận”');
         $('undelivAmt').textContent = fmtVND(uAmt);
         $('undelivCost').textContent = fmtVND(uCost);
         $('undelivProfit').className = 'stat-val ' + (uProfit >= 0 ? 'profit-pos' : 'profit-neg');
@@ -1340,7 +1349,7 @@
 
         if (undelivList) {
           if (!undelivItems.length) {
-            undelivList.innerHTML = '<div class="muted-small">Tất cả đơn bán hàng trong kỳ đã tick “Đã giao Bảo”.</div>';
+            undelivList.innerHTML = '<div class="muted-small">Tất cả đơn bán hàng trong kỳ đã tick “Đã nhận”.</div>';
           } else {
             undelivList.innerHTML = undelivItems.map(function (it) {
               var pCls = it.profit >= 0 ? 'profit-pos' : 'profit-neg';
@@ -1350,8 +1359,9 @@
                   '<span class="' + pCls + '">' + (it.profit >= 0 ? '+' : '') + fmtVND(it.profit) + '</span>' +
                 '</div>' +
                 '<div class="profit-item-meta">' + esc(it.cardName) + ' · ' + esc(it.channel) + ' · GD: ' + esc(it.txDate) + ' · Tiền GD: ' + fmtVND(it.amount) + ' · Bán: ' + fmtVND(it.cost) + '</div>' +
-                '<div class="row-btns" style="margin-top:6px;">' +
-                  '<label class="chk-row" style="margin:0;cursor:pointer;"><input type="checkbox" data-togglebao-bill="' + esc(it.billId) + '" data-togglebao-sub="' + it.subIdx + '" />Đã giao Bảo</label>' +
+                '<div class="row-btns" style="margin-top:6px;align-items:center;">' +
+                  '<label class="chk-row" style="margin:0;cursor:pointer;"><input type="checkbox" data-togglebao-bill="' + esc(it.billId) + '" data-togglebao-sub="' + it.subIdx + '" />Đã nhận</label>' +
+                  '<input type="text" data-tobao-bill="' + esc(it.billId) + '" data-tobao-sub="' + it.subIdx + '" value="' + esc(it.deliveredTo || '') + '" placeholder="Tên (VD: Bảo)" style="padding:4px 8px;font-size:12px;max-width:130px;" />' +
                   '<button type="button" class="btn" style="padding:4px 9px;font-size:11px;" data-jumpbill="' + esc(it.billId) + '">Sửa bill</button>' +
                 '</div>' +
               '</div>';
@@ -1387,8 +1397,9 @@
           var cardsHtml = items.map(function (it) {
             dAmt += it.amount; dCost += it.cost; dCoin += it.coin; dProfit += it.profit;
             var pCls = it.profit >= 0 ? 'profit-pos' : 'profit-neg';
+            var recLabel = getReceivedLabel(it.deliveredBao, it.deliveredTo);
             var statusBadge = it.deliveredBao
-              ? '<span class="badge badge-ok">Đã giao Bảo</span>'
+              ? '<span class="badge badge-ok">' + esc(recLabel) + '</span>'
               : '<span class="badge badge-warn">Chưa giao</span>';
             return '<div class="bill-card" style="margin-bottom:8px;">' +
               '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
@@ -1396,8 +1407,9 @@
                 '<span class="' + pCls + '">' + (it.profit >= 0 ? '+' : '') + fmtVND(it.profit) + '</span>' +
               '</div>' +
               '<div class="profit-item-meta">' + esc(it.cardName) + ' · ' + esc(it.channel) + ' · Bill: ' + esc(it.billTitle) + ' · GD: ' + fmtVND(it.amount) + ' · Bán: ' + fmtVND(it.cost) + (it.coin > 0 ? (' · Xu: +' + fmtVND(it.coin)) : '') + '</div>' +
-              '<div class="row-btns" style="margin-top:6px;">' +
-                '<label class="chk-row" style="margin:0;cursor:pointer;"><input type="checkbox" data-togglebao-bill="' + esc(it.billId) + '" data-togglebao-sub="' + it.subIdx + '"' + (it.deliveredBao ? ' checked' : '') + ' />Đã giao Bảo</label>' +
+              '<div class="row-btns" style="margin-top:6px;align-items:center;">' +
+                '<label class="chk-row" style="margin:0;cursor:pointer;"><input type="checkbox" data-togglebao-bill="' + esc(it.billId) + '" data-togglebao-sub="' + it.subIdx + '"' + (it.deliveredBao ? ' checked' : '') + ' />Đã nhận</label>' +
+                '<input type="text" data-tobao-bill="' + esc(it.billId) + '" data-tobao-sub="' + it.subIdx + '" value="' + esc(it.deliveredTo || '') + '" placeholder="Tên (VD: Bảo)" style="padding:4px 8px;font-size:12px;max-width:130px;" />' +
                 '<button type="button" class="btn" style="padding:5px 10px;font-size:12px;" data-jumpbill="' + esc(it.billId) + '">Sửa bill</button>' +
               '</div>' +
             '</div>';
@@ -1421,7 +1433,7 @@
         (filteredBills || state.bills).forEach(function (bill) {
           var cardObj = allCards.find(function (c) { return c.id === bill.cardId; });
           var subs = Array.isArray(bill.subs) ? bill.subs : [];
-          var matchedSubs = subs.filter(function (s) { return String(s.code || '').toLowerCase().indexOf(q) !== -1 || String(s.title || '').toLowerCase().indexOf(q) !== -1; });
+          var matchedSubs = subs.filter(function (s) { return String(s.code || '').toLowerCase().indexOf(q) !== -1 || String(s.title || '').toLowerCase().indexOf(q) !== -1 || String(s.deliveredTo || '').toLowerCase().indexOf(q) !== -1; });
           if (matchedSubs.length) {
             matchedSubs.forEach(function (s) { matches.push({ billId: bill.id, cardName: cardObj ? cardObj.name : 'Chưa chọn thẻ', channel: bill.channel || '-', txDate: bill.txDate || '-', postDate: bill.postDate || '-', code: s.code || '-', title: s.title || getBillDisplayTitle(bill), amount: parseNum(s.amount), affiliate: s.isReturn ? 0 : parseNum(s.affiliate), isReturn: Boolean(s.isReturn) }); });
           } else if (String(getBillDisplayTitle(bill)).toLowerCase().indexOf(q) !== -1 || String(bill.channel || '').toLowerCase().indexOf(q) !== -1) {
@@ -1483,6 +1495,17 @@
         renderSalesTab();
         renderCards();
         renderLists();
+      }
+
+      function handleToBaoChange(e) {
+        var inp = e.target.closest('input[data-tobao-bill]');
+        if (!inp) return;
+        var billId = inp.getAttribute('data-tobao-bill');
+        var subIdx = Number(inp.getAttribute('data-tobao-sub'));
+        var bill = state.bills.find(function (x) { return x.id === billId; });
+        if (!bill || !Array.isArray(bill.subs) || !bill.subs[subIdx]) return;
+        bill.subs[subIdx].deliveredTo = String(inp.value || '').trim();
+        saveState();
       }
 
       function bindListActions(containerId) {
@@ -1870,6 +1893,7 @@
         var trimmedSubs = draftSubs.slice(0, MAX_SUBS_PER_BILL).map(function (s) {
           var copy = JSON.parse(JSON.stringify(s));
           copy.deliveredBao = Boolean(s.deliveredBao);
+          copy.deliveredTo = String(s.deliveredTo || '').trim();
           if (copy.isSale && !copy.isReturn) {
             copy.coinVal = String(getSubCoinVal(copy));
           } else {
@@ -1915,8 +1939,10 @@
       $('spendDetailList').addEventListener('click', handleJumpBill);
       $('salesMonthFilter').addEventListener('change', renderSalesTab);
       $('undelivList').addEventListener('change', handleToggleBaoChange);
+      $('undelivList').addEventListener('input', handleToBaoChange);
       $('undelivList').addEventListener('click', handleJumpBill);
       $('salesList').addEventListener('change', handleToggleBaoChange);
+      $('salesList').addEventListener('input', handleToBaoChange);
       $('salesList').addEventListener('click', function (e) {
         var jump = e.target.closest('[data-jumpbill]');
         if (jump) { handleJumpBill(e); return; }
@@ -1935,7 +1961,7 @@
         customCards.push({ id: id, name: name, color: $('newCardColor').value, rate: rate, cap: cap, onlineOnly: onlineOnly, rateLabel: 'Cashback ' + rate + '%', builtin: false });
         saveCustomCards(); renderCardSelect(id); renderCards(); syncCashback();
       });
-      $('exportJsonBtn').addEventListener('click', function () { $('jsonBox').value = JSON.stringify({ version: 6, bills: state.bills, customCards: customCards, profitItems: profitItems, promos: promos }, null, 2); });
+      $('exportJsonBtn').addEventListener('click', function () { $('jsonBox').value = JSON.stringify({ version: 7, bills: state.bills, customCards: customCards, profitItems: profitItems, promos: promos }, null, 2); });
       $('copyJsonBtn').addEventListener('click', function () { if (!$('jsonBox').value.trim()) $('exportJsonBtn').click(); if (navigator.clipboard) navigator.clipboard.writeText($('jsonBox').value); });
       $('importJsonBtn').addEventListener('click', function () {
         try {
