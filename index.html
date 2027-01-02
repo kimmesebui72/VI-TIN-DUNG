@@ -94,7 +94,7 @@
     .badge-ok { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
     .muted-small { color: var(--muted); font-size: 12px; }
     .summary-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: 12px; }
-    .stat-card { background: var(--surface); border: 1px solid #e5e7eb; border-radius: 14px; padding: 12px; }
+    .stat-card { background: var(--surface); border: 1px solid #e5e7eb; border-radius: 14px; padding: 12px; min-width: 0; }
     .stat-card.clickable { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
     .stat-card.clickable.active { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
     .stat-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
@@ -109,7 +109,12 @@
     .discount-box { border: 1px dashed var(--border); border-radius: 12px; padding: 10px 12px; margin-bottom: 11px; background: #fafafa; }
     .calc-box { padding: 10px 12px; border-radius: 10px; background: #f3f4f6; border: 1px solid #e5e7eb; font-weight: 700; min-height: 40px; display: flex; align-items: center; }
     .summary-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
-    @media (max-width: 480px) { .summary-3 { grid-template-columns: minmax(0, 1fr); } }
+    @media (max-width: 480px) {
+      .summary-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+      .summary-3 .stat-card { padding: 8px 6px; }
+      .summary-3 .stat-label { font-size: 10px; }
+      .summary-3 .stat-val { font-size: 12px !important; }
+    }
     .profit-item-meta { font-size: 12px; color: var(--muted); margin-top: 4px; line-height: 1.45; }
     .search-row { display: flex; gap: 8px; align-items: center; }
     .search-row input { flex: 1 1 auto; }
@@ -141,9 +146,6 @@
     .undeliv-box { border: 1px solid var(--warn-border); background: var(--warn-bg); border-radius: 14px; padding: 12px; margin-bottom: 14px; }
     .undeliv-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
     .undeliv-title { font-weight: 800; font-size: 14px; color: var(--warn-text); }
-    .undeliv-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
-    @media (max-width: 480px) { .undeliv-stats { grid-template-columns: minmax(0, 1fr); } }
-    .undeliv-stat { background: #fff; border: 1px solid var(--warn-border); border-radius: 10px; padding: 8px 10px; }
     .undeliv-item { background: #fff; border: 1px solid #fed7aa; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
     .undeliv-item:last-child { margin-bottom: 0; }
   </style>
@@ -380,20 +382,6 @@
         <div class="undeliv-head">
           <span class="undeliv-title" id="undelivTitle">Chưa giao (0 đơn)</span>
           <span class="muted-small" id="undelivScopeNote">Chưa tick “Đã nhận”</span>
-        </div>
-        <div class="undeliv-stats">
-          <div class="undeliv-stat">
-            <div class="stat-label">Tổng GD chưa giao</div>
-            <div id="undelivAmt" class="stat-val" style="font-size:14px;">0 đ</div>
-          </div>
-          <div class="undeliv-stat">
-            <div class="stat-label">Tổng giá bán</div>
-            <div id="undelivCost" class="stat-val" style="font-size:14px;">0 đ</div>
-          </div>
-          <div class="undeliv-stat">
-            <div class="stat-label">Lãi/lỗ (gồm xu)</div>
-            <div id="undelivProfit" class="stat-val profit-pos" style="font-size:14px;">+0 đ</div>
-          </div>
         </div>
         <div id="undelivList"></div>
       </div>
@@ -1319,7 +1307,6 @@
 
         var sumAmt = 0, sumCost = 0, sumProfit = 0;
         var undelivItems = [];
-        var uAmt = 0, uCost = 0, uProfit = 0;
         var dayGroups = {};
         filtered.forEach(function (e) {
           sumAmt += e.amount;
@@ -1327,9 +1314,6 @@
           sumProfit += e.profit;
           if (!e.deliveredBao) {
             undelivItems.push(e);
-            uAmt += e.amount;
-            uCost += e.cost;
-            uProfit += e.profit;
           }
           if (!dayGroups[e.dayKey]) dayGroups[e.dayKey] = [];
           dayGroups[e.dayKey].push(e);
@@ -1342,10 +1326,6 @@
 
         $('undelivTitle').textContent = 'Chưa giao (' + undelivItems.length + ' đơn)';
         $('undelivScopeNote').textContent = chosenMonth === 'all' ? 'Tất cả các tháng · Chưa tick “Đã nhận”' : ('Tháng ' + chosenMonth.split('-').reverse().join('/') + ' · Chưa tick “Đã nhận”');
-        $('undelivAmt').textContent = fmtVND(uAmt);
-        $('undelivCost').textContent = fmtVND(uCost);
-        $('undelivProfit').className = 'stat-val ' + (uProfit >= 0 ? 'profit-pos' : 'profit-neg');
-        $('undelivProfit').textContent = (uProfit >= 0 ? '+' : '') + fmtVND(uProfit);
 
         if (undelivList) {
           if (!undelivItems.length) {
@@ -1961,7 +1941,7 @@
         customCards.push({ id: id, name: name, color: $('newCardColor').value, rate: rate, cap: cap, onlineOnly: onlineOnly, rateLabel: 'Cashback ' + rate + '%', builtin: false });
         saveCustomCards(); renderCardSelect(id); renderCards(); syncCashback();
       });
-      $('exportJsonBtn').addEventListener('click', function () { $('jsonBox').value = JSON.stringify({ version: 7, bills: state.bills, customCards: customCards, profitItems: profitItems, promos: promos }, null, 2); });
+      $('exportJsonBtn').addEventListener('click', function () { $('jsonBox').value = JSON.stringify({ version: 8, bills: state.bills, customCards: customCards, profitItems: profitItems, promos: promos }, null, 2); });
       $('copyJsonBtn').addEventListener('click', function () { if (!$('jsonBox').value.trim()) $('exportJsonBtn').click(); if (navigator.clipboard) navigator.clipboard.writeText($('jsonBox').value); });
       $('importJsonBtn').addEventListener('click', function () {
         try {
