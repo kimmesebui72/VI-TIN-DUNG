@@ -57,10 +57,12 @@
     .bill-card { border: 1px solid #e5e7eb; border-radius: 14px; padding: 12px; margin-bottom: 10px; background: #fff; }
     .bill-card.clickable { cursor: pointer; transition: border-color .15s, box-shadow .15s; }
     .bill-card.clickable.expanded { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-    .day-group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 8px 10px; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 10px; margin: 12px 0 8px; }
+    .day-group-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 12px; margin: 10px 0 8px; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
     .day-group-head:first-child { margin-top: 0; }
+    .day-group-head.open { border-color: var(--primary); background: #eef0f4; }
     .day-group-title { font-weight: 800; font-size: 13px; color: var(--text); }
     .day-group-meta { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .day-group-body { margin-bottom: 6px; }
     .warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); border-radius: 10px; padding: 8px 10px; font-size: 12px; margin-top: 8px; }
     .quick-fix-box { margin-top: 10px; padding: 10px; border-radius: 12px; background: #f9fafb; border: 1px solid #e5e7eb; }
     .quick-fix-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
@@ -551,6 +553,7 @@
       var manualCashback = false;
       var expandedCards = {};
       var expandedPendingBills = {};
+      var expandedPendingDays = {};
       var cardRanges = {};
       var memoryStore = {};
       var monthFilterInitialized = false;
@@ -866,6 +869,7 @@
         });
         dayKeys.forEach(function (dayKey) {
           var entries = pendingGroups[dayKey];
+          var isDayOpen = Boolean(expandedPendingDays[dayKey]);
           var dayAmt = 0, dayCb = 0, dayAff = 0, dayProfit = 0, hasSale = false;
           var cardsHtml = entries.map(function (entry) {
             var bill = entry.bill, miss = entry.miss;
@@ -892,8 +896,12 @@
           }).join('');
           var dayLabel = dayKey === 'no_date' ? 'Chưa có ngày GD' : ('Ngày ' + dayKey.split('-').reverse().join('/'));
           var dayProfitTxt = hasSale ? (' · Lãi/Lỗ: ' + (dayProfit >= 0 ? '+' : '') + fmtVND(dayProfit)) : '';
-          pending.innerHTML += '<div class="day-group-head"><span class="day-group-title">' + esc(dayLabel) + ' (' + entries.length + ' bill)</span>' +
-            '<span class="day-group-meta">GD: ' + fmtVND(dayAmt) + ' · CB: ' + fmtVND(dayCb) + ' · Aff: ' + fmtVND(dayAff) + dayProfitTxt + '</span></div>' + cardsHtml;
+          pending.innerHTML +=
+            '<div class="day-group-head' + (isDayOpen ? ' open' : '') + '" data-toggleday="' + esc(dayKey) + '">' +
+              '<span class="day-group-title">' + esc(dayLabel) + ' (' + entries.length + ' bill) ' + (isDayOpen ? '▲' : '▼') + '</span>' +
+              '<span class="day-group-meta">GD: ' + fmtVND(dayAmt) + ' · CB: ' + fmtVND(dayCb) + ' · Aff: ' + fmtVND(dayAff) + dayProfitTxt + '</span>' +
+            '</div>' +
+            (isDayOpen ? ('<div class="day-group-body">' + cardsHtml + '</div>') : '');
         });
         if (!pending.innerHTML) pending.innerHTML = '<div class="muted-small">Không có giao dịch chờ bổ sung.</div>';
 
@@ -1146,6 +1154,13 @@
             if (cardEl) {
               var tid = cardEl.getAttribute('data-togglepending');
               expandedPendingBills[tid] = !expandedPendingBills[tid];
+              renderLists();
+              return;
+            }
+            var dayEl = e.target.closest('[data-toggleday]');
+            if (dayEl) {
+              var dayKey = dayEl.getAttribute('data-toggleday');
+              expandedPendingDays[dayKey] = !expandedPendingDays[dayKey];
               renderLists();
             }
           }
