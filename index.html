@@ -565,7 +565,12 @@
         });
       }
       function makeSub() {
-        return { id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), title: '', code: '', amount: '', affiliate: '', isSale: false, cost: '', isReturn: false, returnDate: '' };
+        return {
+          id: 's_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          title: '', code: '', amount: '', affiliate: '',
+          isSale: false, cost: '', coinPct: '', coinVal: '', manualCoin: false,
+          isReturn: false, returnDate: ''
+        };
       }
       function parseNum(v) {
         if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
@@ -576,6 +581,23 @@
       function fmtVND(n) { return fmtDots(n) + ' đ'; }
       function getAllCards() { return BASE_CARDS.concat(customCards); }
       function isOnlineChannel(ch) { return ch === 'Shopee' || ch === 'Lazada' || ch === 'Tiktok'; }
+
+      function getSubCoinVal(sub) {
+        if (!sub || !sub.isSale || sub.isReturn) return 0;
+        var amt = parseNum(sub.amount);
+        var pct = Number(sub.coinPct) || 0;
+        if (sub.manualCoin && sub.coinVal !== '' && sub.coinVal !== undefined && sub.coinVal !== null) {
+          return parseNum(sub.coinVal);
+        }
+        if (sub.coinVal !== '' && sub.coinVal !== undefined && sub.coinVal !== null && (sub.coinPct === '' || sub.coinPct === undefined)) {
+          return parseNum(sub.coinVal);
+        }
+        return pct > 0 ? Math.round(amt * (pct / 100)) : 0;
+      }
+      function getSubProfit(sub) {
+        if (!sub || !sub.isSale || sub.isReturn) return 0;
+        return parseNum(sub.cost) - parseNum(sub.amount) + getSubCoinVal(sub);
+      }
 
       function getTodayKey() {
         var now = new Date();
@@ -658,10 +680,13 @@
           var amt = parseNum(s.amount), cost = parseNum(s.cost), aff = parseNum(s.affiliate);
           if (s.isReturn) { acc.returnedAmount += amt; acc.returnCount += 1; return acc; }
           acc.amount += amt; acc.affiliate += aff;
-          if (s.isSale) { acc.salesAmount += amt; acc.salesCount += 1; acc.cost += cost; acc.profit += cost - amt; }
-          else { acc.spendAmount += amt; acc.spendCount += 1; }
+          if (s.isSale) {
+            var coin = getSubCoinVal(s);
+            acc.salesAmount += amt; acc.salesCount += 1; acc.cost += cost; acc.coin += coin;
+            acc.profit += cost - amt + coin;
+          } else { acc.spendAmount += amt; acc.spendCount += 1; }
           return acc;
-        }, { amount: 0, spendAmount: 0, salesAmount: 0, spendCount: 0, salesCount: 0, affiliate: 0, cost: 0, profit: 0, returnedAmount: 0, returnCount: 0 });
+        }, { amount: 0, spendAmount: 0, salesAmount: 0, spendCount: 0, salesCount: 0, affiliate: 0, cost: 0, coin: 0, profit: 0, returnedAmount: 0, returnCount: 0 });
       }
       function hasReturnSub(bill) {
         var subs = (bill && Array.isArray(bill.subs)) ? bill.subs : [];
@@ -685,7 +710,8 @@
         return {
           amount: isRetBill ? 0 : t.amount, spendAmount: isRetBill ? 0 : t.spendAmount, salesAmount: isRetBill ? 0 : t.salesAmount,
           spendCount: isRetBill ? 0 : t.spendCount, salesCount: isRetBill ? 0 : t.salesCount, affiliate: isRetBill ? 0 : t.affiliate,
-          cost: isRetBill ? 0 : t.cost, profit: isRetBill ? 0 : t.profit, returnedAmount: t.returnedAmount + (isRetBill ? t.amount : 0),
+          cost: isRetBill ? 0 : t.cost, coin: isRetBill ? 0 : t.coin, profit: isRetBill ? 0 : t.profit,
+          returnedAmount: t.returnedAmount + (isRetBill ? t.amount : 0),
           returnCount: t.returnCount, isReturnBill: isRetBill, rawCashback: rawCb, cashback: effCb
         };
       }
@@ -718,10 +744,28 @@
         $('addSubBtn').disabled = draftSubs.length >= MAX_SUBS_PER_BILL;
       }
 
+      function syncSubSalePreview(idx) {
+        var sub = draftSubs[idx];
+        if (!sub) return;
+        var coin = getSubCoinVal(sub);
+        var profit = getSubProfit(sub);
+        var coinInp = $('subsContainer').querySelector('input[data-k="coinVal"][data-i="' + idx + '"]');
+        if (coinInp && document.activeElement !== coinInp) {
+          coinInp.value = fmtDots(coin);
+        }
+        var pEl = $('subsContainer').querySelector('[data-profit="' + idx + '"]');
+        if (pEl) {
+          pEl.className = profit >= 0 ? 'profit-pos' : 'profit-neg';
+          pEl.textContent = (profit >= 0 ? '+' : '') + fmtVND(profit);
+        }
+      }
+
       function renderSubs() {
         var box = $('subsContainer'); box.innerHTML = '';
         draftSubs.forEach(function (sub, idx) {
-          var amt = parseNum(sub.amount), cost = parseNum(sub.cost), profit = cost - amt;
+          var amt = parseNum(sub.amount), cost = parseNum(sub.cost);
+          var coin = getSubCoinVal(sub);
+          var profit = getSubProfit(sub);
           var profitCls = profit >= 0 ? 'profit-pos' : 'profit-neg';
           var div = document.createElement('div');
           div.className = 'sub-box';
@@ -734,7 +778,16 @@
             '<div class="grid-2"><div class="field"><label><input type="checkbox" style="width:auto;margin-right:6px;" data-k="isSale" data-i="' + idx + '"' + (sub.isSale ? ' checked' : '') + ' />Bán hàng</label></div>' +
             '<div class="field"><label><input type="checkbox" style="width:auto;margin-right:6px;" data-k="isReturn" data-i="' + idx + '"' + (sub.isReturn ? ' checked' : '') + ' />Trả hàng</label>' +
             (sub.isReturn ? '<div style="margin-top:8px;"><label>Ngày ghi nhận trả hàng</label><input type="date" data-k="returnDate" data-i="' + idx + '" value="' + esc(sub.returnDate || '') + '" /></div>' : '') + '</div></div>' +
-            (sub.isSale ? '<div class="grid-2"><div class="field"><label>Giá bán / Thu về (đ)</label><input type="text" inputmode="numeric" data-k="cost" data-i="' + idx + '" value="' + (sub.cost ? fmtDots(cost) : '') + '" placeholder="0" /></div><div class="field"><label>Lãi / Lỗ đơn này</label><div style="padding:10px 0;" data-profit="' + idx + '" class="' + profitCls + '">' + (profit >= 0 ? '+' : '') + fmtVND(profit) + '</div></div></div>' : '') +
+            (sub.isSale ? (
+              '<div class="grid-2">' +
+                '<div class="field"><label>Giá bán / Thu về (đ)</label><input type="text" inputmode="numeric" data-k="cost" data-i="' + idx + '" value="' + (sub.cost ? fmtDots(cost) : '') + '" placeholder="0" /></div>' +
+                '<div class="field"><label>Lãi / Lỗ đơn này</label><div style="padding:10px 0;" data-profit="' + idx + '" class="' + profitCls + '">' + (profit >= 0 ? '+' : '') + fmtVND(profit) + '</div></div>' +
+              '</div>' +
+              '<div class="grid-2">' +
+                '<div class="field"><label>% hoàn xu</label><input type="number" step="0.1" min="0" data-k="coinPct" data-i="' + idx + '" value="' + esc(sub.coinPct !== undefined ? sub.coinPct : '') + '" placeholder="VD: 5" /></div>' +
+                '<div class="field"><label>Số xu được hoàn (đ)</label><input type="text" inputmode="numeric" data-k="coinVal" data-i="' + idx + '" value="' + fmtDots(coin) + '" placeholder="0" /></div>' +
+              '</div>'
+            ) : '') +
             '<div class="field"><label>Affiliate (đ)</label><input type="text" inputmode="numeric" data-k="affiliate" data-i="' + idx + '" value="' + ((sub.affiliate !== '' && sub.affiliate !== undefined && sub.affiliate !== null) ? fmtDots(parseNum(sub.affiliate)) : '') + '" placeholder="0" /></div>' +
             (sub.isReturn ? '<div class="warn">Đơn này đã đánh dấu Trả hàng — trừ khỏi tiền giao dịch, cashback, affiliate và lãi/lỗ.</div>' : '');
           box.appendChild(div);
@@ -818,9 +871,9 @@
         if (!q) return false;
         var qNorm = normalizeSearchStr(q), qDigits = normalizeDigitsStr(q), t = getBillTotals(bill), subs = Array.isArray(bill.subs) ? bill.subs : [], cardName = allCardsMap[bill.cardId] || '';
         var subParts = [], subDigits = [];
-        subs.forEach(function (s) { subParts.push(s.code, s.title, s.returnDate); subDigits.push(normalizeDigitsStr(s.amount), normalizeDigitsStr(s.cost), normalizeDigitsStr(s.affiliate)); });
+        subs.forEach(function (s) { subParts.push(s.code, s.title, s.returnDate); subDigits.push(normalizeDigitsStr(s.amount), normalizeDigitsStr(s.cost), normalizeDigitsStr(s.affiliate), normalizeDigitsStr(getSubCoinVal(s))); });
         var textHaystack = normalizeSearchStr([bill.id, bill.title, bill.channel, bill.mcc, cardName, bill.cardId, bill.txDate, bill.postDate, bill.returnDate, bill.cbRate !== undefined ? (bill.cbRate + '%') : '', t.profit >= 0 ? ('+' + t.profit) : String(t.profit), t.returnCount > 0 ? 'tra hang' : '', subs.some(function (s) { return s.isSale; }) ? 'ban hang' : ''].concat(subParts).filter(Boolean).join(' '));
-        var digitHaystack = [normalizeDigitsStr(bill.txDate), normalizeDigitsStr(bill.postDate), normalizeDigitsStr(bill.returnDate), normalizeDigitsStr(t.amount), normalizeDigitsStr(t.spendAmount), normalizeDigitsStr(t.salesAmount), normalizeDigitsStr(t.cost), normalizeDigitsStr(t.cashback), normalizeDigitsStr(t.affiliate), normalizeDigitsStr(Math.abs(t.profit)), normalizeDigitsStr(t.returnedAmount)].concat(subDigits).filter(Boolean).join(' ');
+        var digitHaystack = [normalizeDigitsStr(bill.txDate), normalizeDigitsStr(bill.postDate), normalizeDigitsStr(bill.returnDate), normalizeDigitsStr(t.amount), normalizeDigitsStr(t.spendAmount), normalizeDigitsStr(t.salesAmount), normalizeDigitsStr(t.cost), normalizeDigitsStr(t.coin), normalizeDigitsStr(t.cashback), normalizeDigitsStr(t.affiliate), normalizeDigitsStr(Math.abs(t.profit)), normalizeDigitsStr(t.returnedAmount)].concat(subDigits).filter(Boolean).join(' ');
         return (qNorm && textHaystack.indexOf(qNorm) !== -1) || (qDigits && digitHaystack.indexOf(qDigits) !== -1);
       }
 
@@ -886,7 +939,7 @@
             var rateTxt = (bill.cbRate !== undefined && bill.cbRate !== '') ? (' (' + bill.cbRate + '%)') : '';
             var retTxt = t.returnCount > 0 ? (' · <span class="warn" style="display:inline-block;padding:2px 6px;margin:0;">Trả hàng: ' + t.returnCount + ' đơn (' + fmtVND(t.returnedAmount) + ')</span>') : '';
             var saleTxt = t.cost > 0 || subs.some(function (s) { return s.isSale; })
-              ? (' · Giá bán: ' + fmtVND(t.cost) + ' · <span class="' + (t.profit >= 0 ? 'profit-pos' : 'profit-neg') + '">Lãi/Lỗ: ' + (t.profit >= 0 ? '+' : '') + fmtVND(t.profit) + '</span>') : '';
+              ? (' · Giá bán: ' + fmtVND(t.cost) + (t.coin > 0 ? (' · Xu: +' + fmtVND(t.coin)) : '') + ' · <span class="' + (t.profit >= 0 ? 'profit-pos' : 'profit-neg') + '">Lãi/Lỗ: ' + (t.profit >= 0 ? '+' : '') + fmtVND(t.profit) + '</span>') : '';
             var codeHtml = uniqueCodes.length ? '<div class="bill-code-note">Mã: ' + esc(uniqueCodes.join(', ')) + '</div>' : '';
             var quickFixHtml = isExpanded ? renderQuickFixHtml(bill, miss, allCards) : '';
             return '<div class="bill-card clickable' + (isExpanded ? ' expanded' : '') + '" data-togglepending="' + esc(bill.id) + '"><strong>' + esc(bill.title || 'Bill chưa đặt tên') + '</strong> <span class="badge">' + esc(cardObj ? cardObj.name : 'Chưa chọn thẻ') + '</span>' +
@@ -1423,9 +1476,35 @@
       $('subsContainer').addEventListener('input', function (e) {
         var inp = e.target.closest('input'); if (!inp) return;
         var i = Number(inp.getAttribute('data-i')), k = inp.getAttribute('data-k'); if (!draftSubs[i]) return;
-        if (inp.type === 'checkbox') { draftSubs[i][k] = inp.checked; renderSubs(); }
-        else if (k === 'amount' || k === 'affiliate' || k === 'cost') { var n = parseNum(inp.value); draftSubs[i][k] = inp.value === '' ? '' : String(n); inp.value = inp.value === '' ? '' : fmtDots(n); }
-        else draftSubs[i][k] = inp.value;
+        if (inp.type === 'checkbox') {
+          draftSubs[i][k] = inp.checked;
+          if (k === 'isSale' && inp.checked) {
+            draftSubs[i].manualCoin = false;
+            draftSubs[i].coinVal = String(getSubCoinVal(draftSubs[i]));
+          }
+          renderSubs();
+        } else if (k === 'amount' || k === 'affiliate' || k === 'cost') {
+          var n = parseNum(inp.value);
+          draftSubs[i][k] = inp.value === '' ? '' : String(n);
+          inp.value = inp.value === '' ? '' : fmtDots(n);
+          if (k === 'amount' && !draftSubs[i].manualCoin) {
+            draftSubs[i].coinVal = String(getSubCoinVal(draftSubs[i]));
+          }
+          syncSubSalePreview(i);
+        } else if (k === 'coinPct') {
+          draftSubs[i].coinPct = inp.value;
+          draftSubs[i].manualCoin = false;
+          draftSubs[i].coinVal = String(getSubCoinVal(draftSubs[i]));
+          syncSubSalePreview(i);
+        } else if (k === 'coinVal') {
+          var cn = parseNum(inp.value);
+          draftSubs[i].coinVal = inp.value === '' ? '' : String(cn);
+          draftSubs[i].manualCoin = true;
+          inp.value = inp.value === '' ? '' : fmtDots(cn);
+          syncSubSalePreview(i);
+        } else {
+          draftSubs[i][k] = inp.value;
+        }
         syncCashback();
       });
       bindListActions('pendingList'); bindListActions('returnList'); bindListActions('txSearchResults');
@@ -1439,14 +1518,25 @@
       $('billCashback').addEventListener('input', function () { manualCashback = true; var n = parseNum($('billCashback').value); $('billCashback').value = $('billCashback').value === '' ? '' : fmtDots(n); syncCashback(); });
       $('cancelEditBtn').addEventListener('click', resetForm);
       $('saveBillBtn').addEventListener('click', function () {
-        var trimmedSubs = draftSubs.slice(0, MAX_SUBS_PER_BILL), t = sumSubs(trimmedSubs), cbEnabled = isCbEnabled();
+        var trimmedSubs = draftSubs.slice(0, MAX_SUBS_PER_BILL).map(function (s) {
+          var copy = JSON.parse(JSON.stringify(s));
+          if (copy.isSale && !copy.isReturn) {
+            copy.coinVal = String(getSubCoinVal(copy));
+          } else {
+            copy.coinPct = '';
+            copy.coinVal = '0';
+            copy.manualCoin = false;
+          }
+          return copy;
+        });
+        var t = sumSubs(trimmedSubs), cbEnabled = isCbEnabled();
         var cbCalc = cbEnabled ? calcCashback($('billCard').value, $('billChannel').value, t.amount, $('billCbRate').value) : { cb: 0, rate: 0 };
         var bill = {
           id: editingId || ('b_' + Date.now()), txDate: $('txDate').value, postDate: $('postDate').value,
           title: $('billTitle').value.trim(), channel: $('billChannel').value, mcc: $('billMcc').value.trim(), cardId: $('billCard').value,
           cbEnabled: cbEnabled, cbRate: (!cbEnabled || hasReturnSub({ subs: trimmedSubs })) ? 0 : ($('billCbRate').value === '' ? cbCalc.rate : Number($('billCbRate').value)),
           cashback: (!cbEnabled || hasReturnSub({ subs: trimmedSubs })) ? 0 : ($('billCashback').value === '' ? cbCalc.cb : parseNum($('billCashback').value)),
-          manualCashback: manualCashback, subs: JSON.parse(JSON.stringify(trimmedSubs))
+          manualCashback: manualCashback, subs: trimmedSubs
         };
         var idx = state.bills.findIndex(function (x) { return x.id === bill.id; });
         if (idx >= 0) state.bills[idx] = bill; else state.bills.unshift(bill);
