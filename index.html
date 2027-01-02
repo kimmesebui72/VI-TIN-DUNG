@@ -344,7 +344,7 @@
     <div id="viewSales" style="display:none;">
       <div class="panel" style="margin-bottom: 12px;">
         <div class="field" style="margin-bottom: 0;">
-          <label for="salesMonthFilter">Tổng hợp theo tháng (theo ngày bút toán / GD)</label>
+          <label for="salesMonthFilter">Tổng hợp theo tháng (theo ngày giao dịch)</label>
           <select id="salesMonthFilter">
             <option value="all">Tất cả các tháng</option>
           </select>
@@ -367,7 +367,7 @@
       </div>
 
       <div class="panel">
-        <h3 id="salesListTitle" style="margin:0 0 10px;">Tổng hợp theo ngày</h3>
+        <h3 id="salesListTitle" style="margin:0 0 10px;">Tổng hợp theo ngày giao dịch</h3>
         <div id="salesList"></div>
       </div>
     </div>
@@ -1196,7 +1196,7 @@
         renderCardSearch(filteredBills);
       }
 
-      /* ===== TAB BÁN HÀNG (TỔNG HỢP THEO THÁNG -> THEO NGÀY) ===== */
+      /* ===== TAB BÁN HÀNG (TỔNG HỢP THEO THÁNG -> THEO NGÀY GIAO DỊCH) ===== */
       function collectSaleEntries() {
         var allCardsMap = {};
         getAllCards().forEach(function (c) { allCardsMap[c.id] = c.name; });
@@ -1205,9 +1205,9 @@
           var subs = Array.isArray(bill.subs) ? bill.subs : [];
           subs.forEach(function (s, idx) {
             if (!s || !s.isSale || s.isReturn) return;
-            var dateStr = (bill.postDate && /^\d{4}-\d{2}-\d{2}$/.test(String(bill.postDate).trim()))
-              ? String(bill.postDate).trim()
-              : ((bill.txDate && /^\d{4}-\d{2}-\d{2}$/.test(String(bill.txDate).trim())) ? String(bill.txDate).trim() : 'no_date');
+            var dateStr = (bill.txDate && /^\d{4}-\d{2}-\d{2}$/.test(String(bill.txDate).trim()))
+              ? String(bill.txDate).trim()
+              : ((bill.postDate && /^\d{4}-\d{2}-\d{2}$/.test(String(bill.postDate).trim())) ? String(bill.postDate).trim() : 'no_date');
             var monthKey = /^\d{4}-\d{2}/.test(dateStr) ? dateStr.slice(0, 7) : 'no_month';
             var amt = parseNum(s.amount);
             var cost = parseNum(s.cost);
@@ -1284,11 +1284,11 @@
         $('salesSumProfit').textContent = (sumProfit >= 0 ? '+' : '') + fmtVND(sumProfit);
 
         if (titleEl) {
-          if (chosenMonth === 'all') titleEl.textContent = 'Tổng hợp theo ngày (Tất cả các tháng)';
-          else if (chosenMonth === 'no_month') titleEl.textContent = 'Tổng hợp theo ngày (Chưa có ngày)';
+          if (chosenMonth === 'all') titleEl.textContent = 'Tổng hợp theo ngày giao dịch (Tất cả các tháng)';
+          else if (chosenMonth === 'no_month') titleEl.textContent = 'Tổng hợp theo ngày giao dịch (Chưa có ngày)';
           else {
             var mp = chosenMonth.split('-');
-            titleEl.textContent = 'Tổng hợp theo ngày — Tháng ' + mp[1] + '/' + mp[0];
+            titleEl.textContent = 'Tổng hợp theo ngày giao dịch — Tháng ' + mp[1] + '/' + mp[0];
           }
         }
 
@@ -1320,7 +1320,7 @@
               '<div class="row-btns" style="margin-top:6px;"><button type="button" class="btn" style="padding:5px 10px;font-size:12px;" data-jumpbill="' + esc(it.billId) + '">Sửa bill</button></div>' +
             '</div>';
           }).join('');
-          var dayLabel = dk === 'no_date' ? 'Chưa có ngày' : ('Ngày ' + dk.split('-').reverse().join('/'));
+          var dayLabel = dk === 'no_date' ? 'Chưa có ngày GD' : ('Ngày ' + dk.split('-').reverse().join('/'));
           var pClsDay = dProfit >= 0 ? 'profit-pos' : 'profit-neg';
           html +=
             '<div class="sales-day-head' + (isOpen ? ' open' : '') + '" data-togglesalesday="' + esc(dk) + '">' +
